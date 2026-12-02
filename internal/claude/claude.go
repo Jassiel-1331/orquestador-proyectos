@@ -1,0 +1,216 @@
+// Package claude es el adaptador para Claude Code CLI.
+//
+// Lanza `claude -p` en modo headless con salida stream-json y traduce cada
+// línea a eventos propios de Mission Control. La autenticación queda dentro
+// del CLI oficial: aquí nunca se leen ni se guardan credenciales.
+package claude
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// Options configura una ejecución del agente.
+type Options struct {
+	ResumeSession string // si no está vacío, continúa esa sesión (--resume)
+	MaxTurns      int
+	Model         string // vacío = modelo por defecto del CLI
+}
+
+// Args devuelve los argumentos del CLI. El prompt se envía por stdin.
+func Args(o Options) []string {
+	args := []string{"-p", "--output-format", "stream-json", "--verbose",
+		"--permission-mode", "acceptEdits"}
+	if o.MaxTurns > 0 {
+		args = append(args, "--max-turns", fmt.Sprint(o.MaxTurns))
+	}
+	if o.Model != "" {
+		args = append(args, "--model", o.Model)
+	}
+	if o.ResumeSession != "" {
+		args = append(args, "--resume", o.ResumeSession)
+	}
+	return args
+}
+
+// Event es un evento normalizado producido a partir de una línea del stream.
+type Event struct {
+	Type    string         // agent.started, agent.message, tool.started, tool.finished, agent.limits, agent.finished
+	Summary string         // texto corto para la UI
+	Payload map[string]any // datos estructurados
+}
+
+// Result reúne lo que interesa del mensaje final.
+type Result struct {
+	SessionID string
+	CostUSD   float64
+	Turns     int
+	IsError   bool
+	Text      string
+}
+
+type contentBlock struct {
+	Type      string          `json:"type"`
+	Text      string          `json:"text"`
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Input     json.RawMessage `json:"input"`
+	ToolUseID string          `json:"tool_use_id"`
+	IsError   bool            `json:"is_error"`
+	Content   json.RawMessage `json:"content"`
+}
+
+type line struct {
+	Type      string `json:"type"`
+	Subtype   string `json:"subtype"`
+	SessionID string `json:"session_id"`
+	Model     string `json:"model"`
+	Message   *struct {
+		Content []contentBlock `json:"content"`
+	} `json:"message"`
+	ParentToolUseID *string `json:"parent_tool_use_id"`
+	// result
+	IsError           bool              `json:"is_error"`
+	NumTurns          int               `json:"num_turns"`
+	TotalCostUSD      float64           `json:"total_cost_usd"`
+	Result            string            `json:"result"`
+	PermissionDenials []json.RawMessage `json:"permission_denials"`
+	// rate_limit_event
+	RateLimitInfo *struct {
+		UnifiedWindows map[string]struct {
+			Utilization float64 `json:"utilization"`
+			ResetsAt    int64   `json:"resetsAt"`
+		} `json:"unifiedWindows"`
+	} `json:"rate_limit_info"`
+}
+
+// Parse traduce una línea del stream. Devuelve los eventos y, si la línea es
+// el resultado final, un Result no nulo.
+func Parse(raw []byte) ([]Event, *Result, error) {
+	var l line
+	if err := json.Unmarshal(raw, &l); err != nil {
+		return nil, nil, err
+	}
+	parent := ""
+	if l.ParentToolUseID != nil {
+		parent = *l.ParentToolUseID
+	}
+	switch l.Type {
+	case "system":
+		if l.Subtype == "init" {
+			sum := "Agente iniciado"
+			if l.Model != "" {
+				sum += " · " + l.Model
+			}
+			return []Event{{Type: "agent.started", Summary: sum,
+				Payload: map[string]any{"sessionId": l.SessionID, "model": l.Model}}}, nil, nil
+		}
+	case "assistant":
+		if l.Message == nil {
+			return nil, nil, nil
+		}
+		var out []Event
+		for _, b := range l.Message.Content {
+			switch b.Type {
+			case "text":
+				if t := strings.TrimSpace(b.Text); t != "" {
+					out = append(out, Event{Type: "agent.message", Summary: clip(t, 280),
+						Payload: map[string]any{"text": t, "parentToolUseId": parent}})
+				}
+			case "tool_use":
+				typ := "tool.started"
+				if b.Name == "Task" || b.Name == "Agent" {
+					typ = "agent.delegated"
+				}
+				out = append(out, Event{Type: typ, Summary: toolSummary(b.Name, b.Input),
+					Payload: map[string]any{"tool": b.Name, "toolUseId": b.ID, "parentToolUseId": parent,
+						"input": clip(string(b.Input), 2000)}})
+			}
+		}
+		return out, nil, nil
+	case "user":
+		if l.Message == nil {
+			return nil, nil, nil
+		}
+		var out []Event
+		for _, b := range l.Message.Content {
+			if b.Type != "tool_result" {
+				continue
+			}
+			sum := "Herramienta completada"
+			if b.IsError {
+				sum = "Error en herramienta: " + clip(resultText(b.Content), 200)
+			}
+			out = append(out, Event{Type: "tool.finished", Summary: sum,
+				Payload: map[string]any{"toolUseId": b.ToolUseID, "isError": b.IsError, "parentToolUseId": parent}})
+		}
+		return out, nil, nil
+	case "rate_limit_event":
+		if l.RateLimitInfo == nil {
+			return nil, nil, nil
+		}
+		w := l.RateLimitInfo.UnifiedWindows
+		parts := []string{}
+		if v, ok := w["five_hour"]; ok {
+			parts = append(parts, fmt.Sprintf("ventana 5 h: %.0f %%", v.Utilization*100))
+		}
+		if v, ok := w["seven_day"]; ok {
+			parts = append(parts, fmt.Sprintf("7 días: %.0f %%", v.Utilization*100))
+		}
+		if len(parts) == 0 {
+			return nil, nil, nil
+		}
+		return []Event{{Type: "agent.limits", Summary: "Uso del plan · " + strings.Join(parts, " · "),
+			Payload: map[string]any{"windows": w}}}, nil, nil
+	case "result":
+		res := &Result{SessionID: l.SessionID, CostUSD: l.TotalCostUSD, Turns: l.NumTurns,
+			IsError: l.IsError || l.Subtype != "success", Text: l.Result}
+		sum := fmt.Sprintf("Agente terminó · %d turnos · ~US$%.2f (estimado)", l.NumTurns, l.TotalCostUSD)
+		if res.IsError {
+			sum = fmt.Sprintf("Agente terminó con error (%s)", l.Subtype)
+		}
+		return []Event{{Type: "agent.finished", Summary: sum, Payload: map[string]any{
+			"subtype": l.Subtype, "isError": res.IsError, "turns": l.NumTurns, "costUsd": l.TotalCostUSD,
+			"result": l.Result, "permissionDenials": len(l.PermissionDenials)}}}, res, nil
+	}
+	return nil, nil, nil
+}
+
+func toolSummary(name string, input json.RawMessage) string {
+	var m map[string]any
+	_ = json.Unmarshal(input, &m)
+	for _, k := range []string{"description", "file_path", "command", "pattern", "path", "url", "prompt"} {
+		if v, ok := m[k].(string); ok && v != "" {
+			return name + " · " + clip(v, 140)
+		}
+	}
+	return name
+}
+
+func resultText(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	var blocks []struct {
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &blocks) == nil {
+		parts := make([]string, 0, len(blocks))
+		for _, b := range blocks {
+			parts = append(parts, b.Text)
+		}
+		return strings.Join(parts, " ")
+	}
+	return string(raw)
+}
+
+func clip(s string, n int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n]) + "…"
+}

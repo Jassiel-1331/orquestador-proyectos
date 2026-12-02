@@ -1,0 +1,1011 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b10">
+  <title>NEXUS // Agent Operations — MVP</title>
+  <style>
+    :root {
+      --paper: #f2efe6;
+      --paper-bright: #faf8f2;
+      --paper-shadow: #e7e2d6;
+      --ink: #1c2823;
+      --ink-soft: #45524b;
+      --muted: #7d8980;
+      --line: #dcd8cd;
+      --line-dark: #34413a;
+      --forest: #182720;
+      --forest-2: #23352b;
+      --forest-3: #2d4035;
+      --orange: #c75a36;
+      --orange-light: #f1d8ca;
+      --green: #3c7659;
+      --green-light: #d9e7da;
+      --blue: #4f6c82;
+      --blue-light: #dbe5e9;
+      --yellow: #b98a36;
+      --yellow-light: #f2e8cf;
+      --white: #fffefa;
+      --shadow: 0 16px 40px rgba(28, 40, 35, .08), 0 2px 6px rgba(28, 40, 35, .04);
+      --radius: 16px;
+      --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      --sans: "Aptos", "Segoe UI", "Trebuchet MS", sans-serif;
+      --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .shell { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+    .sidebar {
+      background: var(--forest);
+      color: #edf0e9;
+      min-height: 100vh;
+      padding: 25px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      border-right: 1px solid rgba(255,255,255,.08);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 9px 29px; }
+    .brand-mark {
+      width: 35px; height: 35px; border: 1px solid rgba(232,239,229,.34); border-radius: 11px;
+      display: grid; place-items: center; position: relative; color: #f4a37e;
+      transform: rotate(-6deg);
+    }
+    .brand-mark svg { transform: rotate(6deg); }
+    .brand-copy strong { display:block; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
+    .brand-copy span { display:block; margin-top: 3px; color: #98a69a; font: 9px var(--mono); letter-spacing: .11em; text-transform: uppercase; }
+    .nav-label { padding: 0 11px; margin: 6px 0 9px; color: #819087; font: 9px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+    .nav-list { display: grid; gap: 4px; }
+    .nav-item {
+      width: 100%; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 10px;
+      background: transparent; color: #bbc5bc; padding: 10px 11px; text-align: left; font-size: 12px; transition: .18s ease;
+    }
+    .nav-item svg { color: #93a096; flex: 0 0 auto; }
+    .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .nav-item.active { color: #fff; background: #2a3c31; box-shadow: inset 2px 0 #df7953; }
+    .nav-item.active svg { color: #efa07e; }
+    .nav-badge { margin-left: auto; border: 1px solid #536157; border-radius: 999px; padding: 2px 7px; font: 9px var(--mono); color: #c7d2c8; }
+    .sidebar-spacer { flex: 1; min-height: 25px; }
+    .runtime-card { border: 1px solid #39473d; background: #202f26; border-radius: 13px; padding: 13px; margin: 0 3px 13px; }
+    .runtime-head { display:flex; justify-content:space-between; align-items:center; color:#dfe6df; font-size:11px; }
+    .runtime-light { width:7px; height:7px; border-radius:50%; background:#7bc394; box-shadow:0 0 0 4px rgba(123,195,148,.12); }
+    .runtime-sub { color:#94a297; font:9px var(--mono); margin-top:8px; }
+    .runtime-meter { height:3px; background:#3c4a40; border-radius:9px; margin-top:11px; overflow:hidden; }
+    .runtime-meter i { display:block; height:100%; width:38%; background:#dc7952; border-radius:9px; }
+    .account-row { padding: 10px 8px 1px; display:flex; align-items:center; gap:10px; border-top:1px solid #36443a; }
+    .avatar { width:29px;height:29px;border-radius:50%; background:#d8a17f;color:#34271e; display:grid;place-items:center;font:11px var(--mono); }
+    .account-row strong { display:block; font-size:11px; font-weight:600; }
+    .account-row small { display:block; color:#89978c; font-size:9px; margin-top:3px; }
+    .main { min-width: 0; padding: 0 38px 42px; background-color: var(--paper); background-image: radial-gradient(rgba(28,40,35,.035) .65px, transparent .65px); background-size: 8px 8px; }
+    .topbar { height: 70px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); margin-bottom: 29px; }
+    .crumb { display:flex; align-items:center; gap:9px; color:var(--muted); font:10px var(--mono); letter-spacing:.045em; text-transform:uppercase; }
+    .crumb strong { color:var(--ink-soft); font-weight:500; }
+    .top-actions { display:flex; align-items:center; gap:10px; }
+    .sync-note { color:var(--muted); display:flex; align-items:center; gap:7px; font-size:10px; }
+    .sync-note i { width:6px;height:6px;background:var(--green);border-radius:50%; }
+    .icon-button { width:33px;height:33px;border:1px solid var(--line);border-radius:10px;background:var(--paper-bright);color:var(--ink-soft);display:grid;place-items:center; }
+    .icon-button:hover { border-color:#aeb9af; background:#fff; }
+    .page { max-width: 1480px; margin:0 auto; }
+    .page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:23px; }
+    .eyebrow { display:flex; align-items:center; gap:9px; color:var(--orange); font:9px var(--mono); letter-spacing:.14em; text-transform:uppercase; margin-bottom:9px; }
+    .eyebrow::before { content:""; width:21px; height:1px; background:currentColor; }
+    h1,h2,h3,p { margin-top:0; }
+    h1 { font: 400 clamp(28px, 3vw, 39px)/1.08 var(--serif); letter-spacing:-.035em; margin:0; }
+    .page-sub { color:var(--muted); font-size:12px; margin:9px 0 0; }
+    .primary-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 14px; border:0; background:var(--orange); color:#fffaf4; border-radius:10px; box-shadow:0 5px 13px rgba(199,90,54,.17); font-size:11px; font-weight:650; transition:.18s ease; }
+    .primary-button:hover { background:#aa492c; transform:translateY(-1px); }
+    .secondary-button { display:inline-flex; align-items:center; gap:7px; background:var(--paper-bright); color:var(--ink-soft); border:1px solid var(--line); padding:8px 11px; border-radius:9px; font-size:10px; transition:.15s; }
+    .secondary-button:hover { border-color:#acb5ab; background:#fff; }
+    .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:11px; margin:0 0 23px; }
+    .stat { min-height:83px; border:1px solid var(--line); border-radius:13px; padding:14px 16px; background:rgba(255,254,250,.76); display:flex; align-items:center; justify-content:space-between; box-shadow:0 2px 4px rgba(28,40,35,.018); }
+    .stat-label { color:var(--muted); font:9px var(--mono); text-transform:uppercase; letter-spacing:.09em; }
+    .stat-value { font:25px/1 var(--serif); margin-top:8px; letter-spacing:-.03em; }
+    .stat-note { font-size:9px; color:var(--muted); margin-top:5px; }
+    .stat-icon { width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#edf0e8;color:var(--green); }
+    .stat-icon.orange { background:#f7e7df;color:var(--orange); }
+    .stat-icon.blue { background:#e5ecee;color:var(--blue); }
+    .stat-icon.yellow { background:#f4eddb;color:var(--yellow); }
+    .section-head { display:flex; align-items:center; justify-content:space-between; margin: 0 1px 11px; }
+    .section-head h2 { margin:0; font:400 20px/1.1 var(--serif); letter-spacing:-.02em; }
+    .section-head p { color:var(--muted); margin:5px 0 0; font-size:10px; }
+    .section-meta { color:var(--muted); font:9px var(--mono); text-transform:uppercase; letter-spacing:.08em; }
+    .project-list { display:grid; gap:10px; }
+    .project-card { background:var(--paper-bright); border:1px solid var(--line); border-radius:15px; box-shadow:0 2px 5px rgba(28,40,35,.025); overflow:hidden; transition:.2s; }
+    .project-card:hover { border-color:#b9c1b8; box-shadow:var(--shadow); transform:translateY(-1px); }
+    .project-main { display:grid; grid-template-columns:minmax(215px, 1.05fr) minmax(330px, 1.65fr) minmax(185px,.85fr); gap:18px; align-items:center; padding:17px 18px 14px; cursor:pointer; }
+    .project-name-row { display:flex; align-items:center; gap:9px; }
+    .project-dot { width:8px;height:8px;border-radius:50%; background:var(--green); box-shadow:0 0 0 4px #e2ede2; flex:0 0 auto; }
+    .project-dot.paused { background:var(--yellow); box-shadow:0 0 0 4px #f4edda; }
+    .project-dot.review { background:var(--blue); box-shadow:0 0 0 4px #e6ecef; }
+    .project-name { font-size:13px; font-weight:650; letter-spacing:-.02em; }
+    .project-summary { color:var(--muted); font-size:10px; line-height:1.45; margin:7px 0 0 17px; }
+    .project-tags { display:flex; gap:6px; margin:9px 0 0 17px; flex-wrap:wrap; }
+    .tag { border:1px solid var(--line); border-radius:5px; padding:3px 6px; color:#657168; font:8px var(--mono); }
+    .flow { min-width:0; display:flex; align-items:center; gap:0; }
+    .stage { display:flex; align-items:center; min-width:0; flex:1; }
+    .stage:last-child { flex:0 0 auto; }
+    .stage-line { height:1px; flex:1; min-width:13px; background:#d7dcd3; }
+    .stage-line.done { background:#7da58a; }
+    .stage-node { width:22px;height:22px; border:1px solid #ced5cc; background:#f9f8f3; border-radius:50%; display:grid;place-items:center; color:#9aa39a; flex:0 0 auto; position:relative; }
+    .stage-node svg { width:11px;height:11px; }
+    .stage-node.done { background:var(--green); border-color:var(--green); color:white; }
+    .stage-node.active { background:var(--orange-light); border:1px solid var(--orange); color:var(--orange); box-shadow:0 0 0 4px #faeee8; }
+    .stage-node.waiting { background:var(--blue-light); border-color:#7892a1; color:var(--blue); }
+    .stage-label { position:absolute; top:27px; left:50%; transform:translateX(-50%); white-space:nowrap; color:var(--muted); font:8px var(--mono); }
+    .stage-node.active .stage-label { color:var(--orange); }
+    .flow-wrap { padding:0 9px 16px; }
+    .current-task { border-top:1px solid #eeece5; padding:12px 18px 13px; display:flex; align-items:center; justify-content:space-between; gap:12px; background:#f8f6ef; }
+    .task-copy { min-width:0; display:flex; align-items:center; gap:10px; }
+    .task-icon { width:25px;height:25px;display:grid;place-items:center;border-radius:8px;background:#f4e6dc;color:var(--orange);flex:0 0 auto; }
+    .task-copy strong { display:block; font-size:10px; font-weight:600; }
+    .task-copy span { display:block; margin-top:3px; color:var(--muted); font:9px var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:440px; }
+    .task-right { display:flex; align-items:center; gap:14px; flex:0 0 auto; }
+    .agent-stack { display:flex; align-items:center; }
+    .agent-avatar { width:22px;height:22px;border:2px solid #f8f6ef;border-radius:50%;display:grid;place-items:center;margin-left:-6px;background:#b8cfc1;color:#2d4537;font:8px var(--mono); }
+    .agent-avatar:first-child { margin-left:0; background:#e7b9a3;color:#593621; }
+    .agent-count { color:var(--muted); font:9px var(--mono); margin-left:6px; }
+    .progress-mini { width:64px; }
+    .progress-mini span { display:block; text-align:right; font:9px var(--mono); color:var(--ink-soft); margin-bottom:5px; }
+    .progress-bar { height:4px; border-radius:8px; background:#e0e2da; overflow:hidden; }
+    .progress-bar i { height:100%; display:block; background:var(--orange); border-radius:8px; }
+    .open-hint { color:#99a097; display:grid; place-items:center; }
+    .lower-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(290px,.85fr); gap:13px; margin-top:22px; }
+    .panel { background:rgba(255,254,250,.88); border:1px solid var(--line); border-radius:15px; padding:17px 18px; }
+    .panel-title { display:flex;align-items:center;justify-content:space-between;margin-bottom:14px; }
+    .panel-title h3 { margin:0; font:400 17px var(--serif); }
+    .panel-title small { color:var(--muted);font:8px var(--mono);text-transform:uppercase;letter-spacing:.08em; }
+    .event-list { display:grid; }
+    .event { display:grid; grid-template-columns:49px 12px 1fr; gap:9px; padding:8px 0; border-top:1px solid #eeece6; align-items:start; }
+    .event:first-child { border-top:0; padding-top:0; }
+    .event-time { color:#97a097; font:9px var(--mono); padding-top:2px; }
+    .event-pin { width:7px;height:7px;border-radius:50%;margin-top:4px;background:var(--green);box-shadow:0 0 0 3px #e2ece1; }
+    .event-pin.orange { background:var(--orange);box-shadow:0 0 0 3px #f7e5dc; }
+    .event-pin.blue { background:var(--blue);box-shadow:0 0 0 3px #e3eaec; }
+    .event-text { color:var(--ink-soft);font-size:10px;line-height:1.45; }
+    .event-text b { color:var(--ink);font-weight:600; }
+    .event-text small { display:block;color:var(--muted);font:8px var(--mono);margin-top:3px; }
+    .usage-panel { background:var(--forest-2); color:#edf2eb; border:1px solid #304438; position:relative; overflow:hidden; }
+    .usage-panel::after { content:"";position:absolute;width:170px;height:170px;border:1px solid rgba(231,241,231,.08);border-radius:50%;right:-52px;top:-93px;box-shadow:0 0 0 22px rgba(231,241,231,.025),0 0 0 44px rgba(231,241,231,.02); }
+    .usage-panel .panel-title h3 { color:#f3f3e9; }
+    .usage-panel .panel-title small { color:#a2b0a5; }
+    .usage-num { font:29px var(--serif);letter-spacing:-.03em; }
+    .usage-num span { font:10px var(--mono);color:#b8c5b9;letter-spacing:0; }
+    .usage-desc { color:#a3b2a6;font-size:9px;margin-top:4px; }
+    .usage-meter { height:5px;background:#44574a;border-radius:10px;margin-top:14px;overflow:hidden; }
+    .usage-meter i { display:block;width:42%;height:100%;background:#d77a53;border-radius:10px; }
+    .usage-foot { display:flex;justify-content:space-between;gap:8px;margin-top:9px;color:#9dac9f;font:8px var(--mono); }
+    .usage-warning { border-top:1px solid #405246;margin-top:15px;padding-top:12px;color:#c0cbbf;font-size:9px;line-height:1.5;position:relative;z-index:1; }
+    .usage-warning strong { color:#f1a17d;font-weight:500; }
+    .footer-note { color:#9aa197; font:8px var(--mono); margin:13px 2px 0; }
+    /* Workspace */
+    .workspace-head { display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:17px; }
+    .back-link { border:0;background:none;padding:0;color:var(--muted);font:9px var(--mono);text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:7px;margin-bottom:15px; }
+    .back-link:hover { color:var(--orange); }
+    .workspace-title { display:flex;align-items:center;gap:10px;flex-wrap:wrap; }
+    .workspace-title h1 { font-size:34px; }
+    .status-chip { display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:5px 8px;font:8px var(--mono);text-transform:uppercase;letter-spacing:.06em; }
+    .status-chip.running { color:#3f7658;background:#e0ecdf; }
+    .status-chip.running i { width:6px;height:6px;border-radius:50%;background:#4f9468; }
+    .status-chip.paused { color:#906e28;background:#f3ebd8; }
+    .workspace-actions { display:flex;gap:8px; }
+    .workspace-summary { display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:13px; }
+    .summary-cell { background:rgba(255,254,250,.78);border:1px solid var(--line);border-radius:12px;padding:12px 14px; }
+    .summary-cell span { color:var(--muted);font:8px var(--mono);text-transform:uppercase;letter-spacing:.09em; }
+    .summary-cell strong { display:block;margin-top:7px;font:20px var(--serif);letter-spacing:-.03em; }
+    .summary-cell small { display:block;margin-top:3px;color:var(--muted);font-size:8px; }
+    .workspace-grid { display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.85fr);gap:13px;align-items:start; }
+    .flow-panel { padding:18px 19px 19px; }
+    .flow-heading { display:flex;align-items:center;justify-content:space-between;margin-bottom:15px; }
+    .flow-heading h2 { margin:0;font:400 20px var(--serif); }
+    .flow-heading .section-meta { font-size:8px; }
+    .flow-canvas { border:1px solid #e7e4da;background:#f8f6f0;border-radius:12px;padding:17px 15px;overflow:hidden; }
+    .flow-lane { display:flex;align-items:stretch;gap:0;min-width:600px; }
+    .flow-node { width:136px;min-height:107px;border:1px solid #d8ddd4;border-radius:10px;background:#fffefa;padding:11px;position:relative;flex:0 0 auto; }
+    .flow-node.done { border-color:#b9cebd; }
+    .flow-node.active { border-color:#cb7656;box-shadow:0 4px 12px rgba(199,90,54,.09);background:#fffaf6; }
+    .flow-node.waiting { background:#f4f4ef; }
+    .node-top { display:flex;justify-content:space-between;align-items:center;gap:4px; }
+    .node-index { color:#97a197;font:8px var(--mono); }
+    .node-check { color:var(--green); }
+    .node-pulse { width:7px;height:7px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px #f5e2d8; }
+    .node-title { font-size:10px;font-weight:650;margin-top:12px; }
+    .node-desc { color:var(--muted);font-size:8px;line-height:1.45;margin-top:4px; }
+    .node-foot { margin-top:11px;padding-top:8px;border-top:1px solid #eeece5;display:flex;justify-content:space-between;color:#829087;font:7px var(--mono); }
+    .connector { width:26px;display:flex;align-items:center;flex:0 0 auto;position:relative; }
+    .connector::before { content:"";height:1px;width:100%;background:#c9d1c8; }
+    .connector.done::before { background:#76a385; }
+    .connector::after { content:"";position:absolute;right:0;border-top:3px solid transparent;border-bottom:3px solid transparent;border-left:4px solid #b5c1b6; }
+    .connector.done::after { border-left-color:#76a385; }
+    .agent-row { margin-top:12px;border:1px solid #ebded4;background:#fff9f4;border-radius:10px;padding:11px 12px;display:flex;align-items:center;gap:11px; }
+    .agent-mark { width:29px;height:29px;border-radius:9px;background:#eecbb8;color:#854a30;display:grid;place-items:center;flex:0 0 auto; }
+    .agent-info { min-width:0;flex:1; }
+    .agent-info strong { display:block;font-size:10px; }
+    .agent-info span { display:block;margin-top:3px;color:#8a796e;font:8px var(--mono); }
+    .agent-state { display:flex;align-items:center;gap:6px;color:#a74f31;font:8px var(--mono);white-space:nowrap; }
+    .agent-state i { width:6px;height:6px;border-radius:50%;background:var(--orange); }
+    .detail-grid { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px; }
+    .detail-tile { border:1px solid var(--line);border-radius:10px;background:#fffefa;padding:12px; }
+    .detail-tile h4 { margin:0 0 9px;color:var(--muted);font:8px var(--mono);letter-spacing:.09em;text-transform:uppercase; }
+    .file-row,.test-row { display:flex;align-items:center;justify-content:space-between;gap:7px;padding:6px 0;border-top:1px solid #efede6;color:var(--ink-soft);font-size:9px; }
+    .file-row:first-of-type,.test-row:first-of-type { border-top:0; }
+    .file-row code { font:8px var(--mono); }
+    .test-ok { color:var(--green);font:8px var(--mono); }
+    .test-wait { color:var(--yellow);font:8px var(--mono); }
+    .agent-panel { padding:17px 17px 15px; }
+    .agent-panel .panel-title { margin-bottom:12px; }
+    .agent-profile { display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #eddfd5;background:#fff8f2;border-radius:11px; }
+    .profile-orb { width:35px;height:35px;border-radius:50%;background:#e9c3ae;display:grid;place-items:center;color:#714730; }
+    .agent-profile strong { display:block;font-size:10px; }
+    .agent-profile small { display:block;margin-top:3px;color:var(--muted);font:8px var(--mono); }
+    .agent-profile .status-chip { margin-left:auto;font-size:7px; }
+    .activity-title { color:var(--muted);font:8px var(--mono);letter-spacing:.09em;text-transform:uppercase;margin:17px 0 9px; }
+    .activity { border-left:1px solid #d8ded6;margin-left:5px;padding-left:14px;display:grid;gap:13px; }
+    .activity-item { position:relative;font-size:9px;line-height:1.45;color:var(--ink-soft); }
+    .activity-item::before { content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:#c4d7c7;left:-18px;top:3px;border:2px solid #fffefa;box-shadow:0 0 0 1px #aabdaf; }
+    .activity-item.current::before { background:var(--orange);box-shadow:0 0 0 1px #cb7656; }
+    .activity-item time { display:block;margin-top:3px;color:#9aa297;font:8px var(--mono); }
+    .permission-box { margin-top:15px;background:#f5eedc;border:1px solid #e8dbb9;border-radius:10px;padding:11px; }
+    .permission-title { display:flex;align-items:center;gap:7px;color:#87672d;font-size:9px;font-weight:650; }
+    .permission-box p { color:#837858;font-size:8px;line-height:1.5;margin:6px 0 9px; }
+    .permission-actions { display:flex;gap:6px; }
+    .permission-actions button { border:1px solid #ddcea7;border-radius:6px;background:#fffaf0;color:#755b28;padding:5px 8px;font-size:8px; }
+    .permission-actions button:first-child { background:#536d58;color:white;border-color:#536d58; }
+    .feedback-panel { margin-top:13px;padding:14px 16px; }
+    .feedback-head { display:flex;align-items:center;gap:8px;margin-bottom:10px; }
+    .feedback-head h3 { margin:0;font:400 16px var(--serif); }
+    .feedback-head small { color:var(--muted);font:8px var(--mono);margin-left:auto; }
+    .feedback-form { display:flex;gap:8px; }
+    .feedback-form input { min-width:0;flex:1;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fffefa;color:var(--ink);font-size:10px;outline:none; }
+    .feedback-form input:focus { border-color:#bd8b73;box-shadow:0 0 0 3px rgba(199,90,54,.08); }
+    .feedback-form input::placeholder { color:#a0a69d; }
+    .feedback-note { color:var(--muted);font-size:8px;margin:8px 0 0 2px; }
+    .workspace-bottom { display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:13px; }
+    .delivery-item { display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eeece6; }
+    .delivery-item:first-of-type { border-top:0;padding-top:0; }
+    .delivery-icon { width:27px;height:27px;border-radius:8px;background:#e5eee4;color:var(--green);display:grid;place-items:center; }
+    .delivery-item strong { display:block;font-size:9px; }
+    .delivery-item small { display:block;color:var(--muted);margin-top:3px;font:8px var(--mono); }
+    .delivery-state { margin-left:auto;color:var(--green);font:8px var(--mono); }
+    .estimate-inline { display:inline-flex;align-items:center;gap:4px;color:#a7b7a8;font:8px var(--mono); }
+    .toast { position:fixed;bottom:22px;left:50%;transform:translate(-50%,14px);opacity:0;pointer-events:none;z-index:10;background:var(--forest);color:#f3f4ec;padding:10px 15px;border-radius:10px;box-shadow:var(--shadow);font-size:10px;transition:.22s ease; }
+    .toast.show { transform:translate(-50%,0);opacity:1; }
+    .modal-backdrop { position:fixed;inset:0;background:rgba(19,29,23,.48);display:none;place-items:center;padding:20px;z-index:20;backdrop-filter:blur(3px); }
+    .modal-backdrop.open { display:grid; }
+    .modal { width:min(440px,100%);background:var(--paper-bright);border:1px solid var(--line);border-radius:17px;padding:23px;box-shadow:0 30px 70px rgba(16,26,20,.22); }
+    .modal h2 { font:400 24px var(--serif);margin:0; }
+    .modal p { font-size:10px;color:var(--muted);line-height:1.5;margin:7px 0 17px; }
+    .field { display:grid;gap:6px;margin:12px 0; }
+    .field label { color:var(--ink-soft);font:8px var(--mono);text-transform:uppercase;letter-spacing:.08em; }
+    .field input { border:1px solid var(--line);border-radius:8px;padding:10px;background:#fffefa;outline:none; }
+    .field input:focus { border-color:#bd8b73; }
+    .modal-actions { display:flex;justify-content:flex-end;gap:7px;margin-top:17px; }
+    .screen { display:none;animation:reveal .28s ease both; }
+    .screen.visible { display:block; }
+    @keyframes reveal { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+    @media (max-width: 1120px) {
+      .main { padding-left:24px;padding-right:24px; }
+      .project-main { grid-template-columns:minmax(180px,1fr) minmax(300px,1.5fr); }
+      .project-main .open-hint { display:none; }
+      .workspace-grid { grid-template-columns:minmax(0,1.25fr) minmax(270px,.85fr); }
+    }
+    @media (max-width: 850px) {
+      .shell { grid-template-columns:68px minmax(0,1fr); }
+      .sidebar { padding:18px 9px;align-items:center; }
+      .brand { padding:0 0 26px; }
+      .brand-copy,.nav-label,.nav-item span,.nav-badge,.runtime-card,.account-row>div { display:none; }
+      .brand-mark { width:38px;height:38px; }
+      .nav-list { width:100%; }
+      .nav-item { justify-content:center;padding:12px 4px; }
+      .nav-item svg { width:17px;height:17px; }
+      .account-row { border:0;padding:12px 0; }
+      .main { padding:0 18px 30px; }
+      .lower-grid,.workspace-grid { grid-template-columns:1fr; }
+      .project-main { grid-template-columns:1fr;gap:14px; }
+      .flow-wrap { padding-left:16px;padding-right:16px; }
+      .workspace-summary { grid-template-columns:repeat(2,1fr); }
+    }
+    @media (max-width: 560px) {
+      .main { padding:0 12px 24px; }
+      .topbar { height:58px;margin-bottom:20px; }
+      .sync-note { display:none; }
+      .page-head { align-items:flex-start;flex-direction:column; }
+      .page-head .primary-button { align-self:stretch; }
+      .stats { grid-template-columns:repeat(2,1fr);gap:7px; }
+      .stat { min-height:72px;padding:10px; }
+      .stat-value { font-size:21px; }
+      .stat-icon { width:27px;height:27px; }
+      .project-main { padding:14px 13px 12px; }
+      .flow-wrap { overflow-x:auto;padding-bottom:18px; }
+      .flow { min-width:410px; }
+      .current-task { padding:10px 12px;align-items:flex-start; }
+      .task-right { gap:7px; }
+      .progress-mini { display:none; }
+      .agent-count { display:none; }
+      .lower-grid { margin-top:15px; }
+      .workspace-head { align-items:flex-start;flex-direction:column; }
+      .workspace-actions { width:100%; }
+      .workspace-actions button { flex:1;justify-content:center; }
+      .workspace-summary { gap:7px; }
+      .summary-cell { padding:10px; }
+      .flow-panel { padding:14px 12px; }
+      .flow-canvas { overflow-x:auto;padding:13px 10px; }
+      .flow-lane { min-width:590px; }
+      .workspace-bottom { grid-template-columns:1fr; }
+      .feedback-form { flex-direction:column; }
+      .feedback-form button { width:100%; }
+    }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:.01ms!important;transition-duration:.01ms!important; } }
+    /* NEXUS cybernetic operations skin */
+    :root {
+      --paper:#070b10; --paper-bright:#0d141c; --paper-shadow:#131e28;
+      --ink:#e7f2f4; --ink-soft:#a8bdc4; --muted:#6f8791; --line:#1d303a; --line-dark:#263a43;
+      --forest:#080e13; --forest-2:#0d1920; --forest-3:#12242c;
+      --orange:#ff785f; --orange-light:#38211f; --green:#c6fb57; --green-light:#202c1a;
+      --blue:#42dfff; --blue-light:#142a33; --yellow:#ffd36b; --yellow-light:#322a1b;
+      --white:#effcff; --shadow:0 24px 70px rgba(0,0,0,.44),0 0 35px rgba(66,223,255,.035);
+      --radius:10px; --mono:"Cascadia Code","Bahnschrift",Consolas,monospace;
+      --sans:"Bahnschrift","Segoe UI",sans-serif; --serif:"Bahnschrift SemiCondensed","Bahnschrift","Segoe UI",sans-serif;
+    }
+    body { background:#06090d;color:var(--ink);font-size:13px; }
+    body::before { content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 69% 0%,rgba(19,84,103,.17),transparent 38%),radial-gradient(ellipse at 2% 88%,rgba(78,110,18,.09),transparent 31%); }
+    body::after { content:"";position:fixed;inset:0;z-index:30;pointer-events:none;opacity:.13;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(116,204,215,.025) 4px); }
+    .shell { grid-template-columns:252px minmax(0,1fr);background:#070b10; }
+    .sidebar { background:linear-gradient(180deg,#0a1118,#080d12 68%);border-right:1px solid #1c303a;box-shadow:10px 0 40px rgba(0,0,0,.14); }
+    .brand { padding-bottom:32px; }
+    .brand-mark { border-color:rgba(198,251,87,.52);border-radius:8px;color:var(--green);box-shadow:0 0 22px rgba(198,251,87,.12),inset 0 0 14px rgba(198,251,87,.06); }
+    .brand-copy strong { font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:#f0fcff; }
+    .brand-copy span { color:#6d8791; }
+    .nav-label,.section-meta,.stat-label,.panel-title small,.summary-cell span,.activity-title,.eyebrow { letter-spacing:.14em; }
+    .nav-item { color:#8da2aa;border-radius:7px; }
+    .nav-item.active { color:#e9fcff;background:linear-gradient(90deg,rgba(66,223,255,.1),rgba(66,223,255,.025));box-shadow:inset 2px 0 var(--blue),0 0 24px rgba(66,223,255,.035); }
+    .nav-item.active svg { color:var(--blue); }
+    .nav-badge { border-color:#31505b;color:var(--blue); }
+    .runtime-card { border-color:#24414a;background:linear-gradient(135deg,#0d1c23,#0d151c);border-radius:8px; }
+    .runtime-head { color:#dffaff;font:10px var(--mono); }
+    .runtime-light { background:var(--green);box-shadow:0 0 0 4px rgba(198,251,87,.1),0 0 13px var(--green);animation:blink 1.8s ease infinite; }
+    .runtime-sub { color:#78909a; }
+    .runtime-meter { background:#1d303a; }.runtime-meter i { background:linear-gradient(90deg,var(--blue),var(--green));box-shadow:0 0 10px rgba(66,223,255,.5); }
+    .account-row { border-color:#1d303a; }.avatar { background:#15313b;color:var(--blue);border:1px solid #285361; }
+    .account-row small { color:#6f8791; }
+    .main { position:relative;overflow:hidden;padding:0 38px 42px;background-color:#070b10;background-image:linear-gradient(rgba(61,125,139,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(61,125,139,.055) 1px,transparent 1px),radial-gradient(rgba(85,173,190,.08) .7px,transparent .7px);background-size:48px 48px,48px 48px,7px 7px; }
+    .main::before { content:"";position:absolute;right:-270px;top:110px;width:520px;height:520px;border:1px solid rgba(66,223,255,.055);border-radius:50%;box-shadow:0 0 0 40px rgba(66,223,255,.018),0 0 0 100px rgba(66,223,255,.012);pointer-events:none; }
+    .topbar { position:relative;z-index:1;border-color:#1c303a; }
+    .crumb { color:#66808a; }.crumb strong { color:#bdd1d5; }
+    .sync-note { color:#8aa3ad;font:9px var(--mono);text-transform:uppercase;letter-spacing:.08em; }
+    .sync-note i { background:var(--green);box-shadow:0 0 9px var(--green); }
+    .icon-button { background:#0d151c;border-color:#243b45;color:#9cb4bc;border-radius:7px; }
+    .icon-button:hover { border-color:var(--blue);color:var(--blue);background:#12212a;box-shadow:0 0 18px rgba(66,223,255,.1); }
+    .page { position:relative;z-index:1;max-width:1560px; }
+    .eyebrow { color:var(--blue);font-size:9px; }
+    .eyebrow::before { height:2px;width:22px;box-shadow:0 0 9px currentColor; }
+    h1 { color:#effdff;font:600 clamp(28px,3.2vw,42px)/1 var(--sans);letter-spacing:-.045em;text-transform:uppercase; }
+    .page-sub { color:#8198a1;font-size:11px; }
+    .primary-button { color:#081014;background:var(--green);border-radius:6px;box-shadow:0 0 24px rgba(198,251,87,.14);font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.04em; }
+    .primary-button:hover { background:#d8ff87;box-shadow:0 0 30px rgba(198,251,87,.28);transform:translateY(-2px); }
+    .secondary-button { color:#a9c2ca;background:#0c151c;border-color:#29414b;border-radius:6px;font:9px var(--mono);text-transform:uppercase;letter-spacing:.035em; }
+    .secondary-button:hover { border-color:var(--blue);color:var(--blue);background:#10232b;box-shadow:0 0 18px rgba(66,223,255,.08); }
+    .stats { gap:10px; }
+    .stat { min-height:88px;background:linear-gradient(135deg,rgba(15,25,34,.97),rgba(10,16,22,.97));border-color:#203540;border-radius:8px;box-shadow:inset 0 1px rgba(179,231,241,.025); }
+    .stat-label { color:#78939d; }.stat-value { color:#ecfbff;font:500 26px var(--mono); }
+    .stat-note { color:#6f8791; }.stat-icon { border-radius:7px;background:#1a2b20;color:var(--green); }
+    .stat-icon.orange { background:#321c1c;color:var(--orange); }.stat-icon.blue { background:#142c35;color:var(--blue); }.stat-icon.yellow { background:#302819;color:var(--yellow); }
+    .section-head h2,.panel-title h3,.flow-heading h2,.feedback-head h3 { color:#e3f3f5;font:500 18px var(--sans);letter-spacing:.01em; }
+    .section-head p { color:#758d97; }.section-meta { color:#6f8992; }
+    .project-list { gap:9px; }
+    .project-card { background:linear-gradient(115deg,rgba(14,22,29,.98),rgba(10,16,22,.97));border-color:#20343d;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.12); }
+    .project-card:hover { border-color:#38606b;box-shadow:0 12px 36px rgba(0,0,0,.28),0 0 18px rgba(66,223,255,.055);transform:translateY(-2px); }
+    .project-main { padding:16px 18px 14px; }
+    .project-dot { background:var(--green);box-shadow:0 0 0 4px rgba(198,251,87,.09),0 0 10px rgba(198,251,87,.4); }
+    .project-dot.paused { background:var(--yellow);box-shadow:0 0 0 4px rgba(255,211,107,.1); }.project-dot.review { background:var(--blue);box-shadow:0 0 0 4px rgba(66,223,255,.1); }
+    .project-name { color:#ddedf0;font-size:12px;letter-spacing:.015em; }
+    .project-summary { color:#78909a; }.project-tags { margin-top:10px; }.tag { color:#8fa7ae;background:#0c171e;border-color:#263d47;border-radius:3px; }
+    .flow { padding:4px 5px; }
+    .stage-line { background:#293a42; }.stage-line.done { background:var(--green);box-shadow:0 0 6px rgba(198,251,87,.35); }
+    .stage-node { width:21px;height:21px;color:#59727b;background:#0c171e;border-color:#2b424b; }
+    .stage-node.done { background:#18261b;border-color:#739b34;color:var(--green);box-shadow:0 0 12px rgba(198,251,87,.08); }
+    .stage-node.active { background:#30201e;border-color:var(--orange);color:var(--orange);box-shadow:0 0 0 4px rgba(255,120,95,.08),0 0 16px rgba(255,120,95,.15);animation:node-breathe 2.1s ease-in-out infinite; }
+    .stage-node.waiting { background:#111b21;border-color:#30444c;color:#718b94; }
+    .stage-label { color:#718790; }.stage-node.active .stage-label { color:var(--orange); }
+    .current-task { background:#0a1117;border-color:#1d303a; }.task-icon { background:#2b1d1b;color:var(--orange); }
+    .task-copy strong { color:#b9cbd0; }.task-copy span { color:#66808a; }.agent-avatar { background:#17343d;color:var(--blue);border-color:#0a1117; }.agent-avatar:first-child { background:#29301c;color:var(--green); }.agent-count { color:#7d959e; }
+    .progress-mini span { color:#9bb2b8; }.progress-bar { background:#1d3038; }.progress-bar i { background:linear-gradient(90deg,var(--blue),var(--green));box-shadow:0 0 9px rgba(66,223,255,.28); }
+    .lower-grid { margin-top:20px; }
+    .panel { background:linear-gradient(135deg,rgba(14,22,29,.98),rgba(10,16,22,.98));border-color:#20343d;border-radius:8px;box-shadow:inset 0 1px rgba(179,231,241,.025); }
+    .panel-title h3 { font-size:14px; }.panel-title small { color:#6f8992; }
+    .event { border-color:#1b2c35; }.event-time { color:#66818b; }.event-pin { background:var(--green);box-shadow:0 0 0 3px rgba(198,251,87,.09); }.event-pin.orange { background:var(--orange);box-shadow:0 0 0 3px rgba(255,120,95,.1); }.event-pin.blue { background:var(--blue);box-shadow:0 0 0 3px rgba(66,223,255,.1); }
+    .event-text { color:#9bb0b6; }.event-text b { color:#d9e9eb; }.event-text small { color:#637d87; }
+    .usage-panel { background:linear-gradient(130deg,#10242b,#101820 72%);border-color:#25434c; }.usage-panel::after { border-color:rgba(66,223,255,.13);box-shadow:0 0 0 22px rgba(66,223,255,.03),0 0 0 44px rgba(66,223,255,.018); }
+    .usage-panel .panel-title h3 { color:#e3f8fa; }.usage-panel .panel-title small,.usage-desc,.usage-foot { color:#829da5; }.usage-num { color:var(--green);font:500 27px var(--mono);text-shadow:0 0 18px rgba(198,251,87,.13); }.usage-num span { color:#829da5; }
+    .usage-meter { background:#233940; }.usage-meter i { background:linear-gradient(90deg,var(--blue),var(--green));box-shadow:0 0 12px rgba(66,223,255,.5); }.usage-warning { border-color:#28434b;color:#9bb0b5; }.usage-warning strong { color:var(--yellow); }
+    .footer-note { color:#506872;letter-spacing:.08em; }
+    .workspace-head { margin-bottom:16px; }.back-link { color:#72909a; }.back-link:hover { color:var(--blue); }
+    .workspace-title h1 { font-size:32px; }.status-chip { border-radius:4px;letter-spacing:.09em; }
+    .status-chip.running { color:var(--green);background:rgba(198,251,87,.09);border:1px solid rgba(198,251,87,.23); }.status-chip.running i { background:var(--green);box-shadow:0 0 8px var(--green); }
+    .status-chip.paused { color:var(--yellow);background:rgba(255,211,107,.08);border:1px solid rgba(255,211,107,.2); }
+    .workspace-summary { gap:9px; }.summary-cell { background:#0c141b;border-color:#20343d;border-radius:7px; }.summary-cell span { color:#718992; }.summary-cell strong { color:#e8f7f9;font:500 19px var(--mono); }.summary-cell small { color:#718992; }
+    .workspace-grid { grid-template-columns:minmax(0,1.65fr) minmax(280px,.75fr);gap:12px; }
+    .flow-panel { padding:17px; }.flow-heading h2 { font-size:18px; }.flow-heading { margin-bottom:12px; }
+    .graph-toolbar { display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;color:#6f8992;font:8px var(--mono);text-transform:uppercase;letter-spacing:.12em; }
+    .graph-live { display:inline-flex;align-items:center;gap:7px;color:var(--green); }.graph-live i { width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:blink 1.5s infinite; }
+    .graph-controls { display:flex;gap:4px; }.graph-controls button { width:24px;height:22px;border:1px solid #29414b;background:#0b151b;color:#91aab1;border-radius:4px;font:11px var(--mono); }.graph-controls button:hover { border-color:var(--blue);color:var(--blue); }
+    .flow-canvas { position:relative;height:416px;border:1px solid #203740;border-radius:7px;padding:0;overflow:auto;background-color:#081117;background-image:linear-gradient(rgba(66,223,255,.065) 1px,transparent 1px),linear-gradient(90deg,rgba(66,223,255,.065) 1px,transparent 1px),radial-gradient(rgba(66,223,255,.13) .7px,transparent .7px);background-size:32px 32px,32px 32px,8px 8px;box-shadow:inset 0 0 70px rgba(0,0,0,.35); }
+    .flow-canvas::after { content:"CANVAS / LOCAL RUN";position:absolute;bottom:11px;right:13px;color:#3f5d67;font:7px var(--mono);letter-spacing:.16em;pointer-events:none; }
+    .graph-inner { position:relative;width:782px;height:373px;transform:scale(.92);transform-origin:top left; }
+    .graph-edges { position:absolute;inset:0;width:850px;height:405px;overflow:visible;pointer-events:none; }
+    .edge-base { fill:none;stroke:#27404a;stroke-width:1.4; }.edge-done { stroke:#72913a; }.edge-live { stroke:var(--blue);filter:drop-shadow(0 0 4px rgba(66,223,255,.65)); }.edge-wait { stroke:#32464c;stroke-dasharray:4 5; }
+    .edge-flow { fill:none;stroke:var(--blue);stroke-width:2;stroke-dasharray:5 12;animation:edge-travel 1.25s linear infinite;filter:drop-shadow(0 0 5px rgba(66,223,255,.8)); }
+    .edge-caption { fill:#62808a;font:8px var(--mono);letter-spacing:.1em; }
+    .graph-node { position:absolute;width:168px;height:112px;padding:11px 12px;border:1px solid #29434d;border-radius:6px;background:linear-gradient(145deg,#101d25,#0c151c);box-shadow:0 9px 20px rgba(0,0,0,.26),inset 0 1px rgba(190,238,245,.035);color:#c7dadd;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s;animation:node-enter .5s cubic-bezier(.2,.8,.2,1) both; }
+    .graph-node:nth-of-type(2) { animation-delay:.06s; }.graph-node:nth-of-type(3) { animation-delay:.12s; }.graph-node:nth-of-type(4) { animation-delay:.18s; }.graph-node:nth-of-type(5) { animation-delay:.24s; }.graph-node:nth-of-type(6) { animation-delay:.30s; }
+    .graph-node:hover { border-color:#56a8b5;transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.36),0 0 22px rgba(66,223,255,.1); }
+    .graph-node.selected { border-color:var(--blue);box-shadow:0 0 0 1px rgba(66,223,255,.16),0 0 25px rgba(66,223,255,.13),inset 0 0 24px rgba(66,223,255,.04); }
+    .graph-node.is-live { border-color:#668e3c;box-shadow:0 0 0 1px rgba(198,251,87,.12),0 0 23px rgba(198,251,87,.08),inset 0 0 20px rgba(198,251,87,.035); }
+    .graph-node.is-waiting { border-style:dashed;background:rgba(12,21,28,.85); }
+    .graph-node .node-head { display:flex;align-items:center;gap:7px; }.node-glyph { width:21px;height:21px;border:1px solid #31505b;background:#10252d;color:var(--blue);display:grid;place-items:center;border-radius:4px;font:9px var(--mono); }
+    .graph-node.is-live .node-glyph { color:var(--green);border-color:#526c36;background:#1a2518; }.graph-node.is-waiting .node-glyph { color:#7b9299;border-color:#34464d;background:#11191e; }
+    .node-kind { color:#78929b;font:7px var(--mono);letter-spacing:.12em;text-transform:uppercase; }.node-state { margin-left:auto;color:#738a92;font:7px var(--mono);text-transform:uppercase; }.is-live .node-state { color:var(--green); }.is-waiting .node-state { color:var(--yellow); }
+    .graph-node .node-title { margin-top:12px;color:#e0f1f3;font-size:11px;font-weight:600;letter-spacing:.015em; }.graph-node .node-desc { margin-top:4px;color:#718b94;font:8px/1.4 var(--mono); }.node-footline { display:flex;justify-content:space-between;align-items:center;margin-top:9px;padding-top:7px;border-top:1px solid #1d3038;color:#78919a;font:7px var(--mono);text-transform:uppercase; }.node-footline strong { color:#a9bec4;font-weight:500; }
+    .node-handle { position:absolute;top:calc(50% - 4px);width:8px;height:8px;border:1px solid #42606a;border-radius:50%;background:#081117; }.node-handle.left { left:-5px; }.node-handle.right { right:-5px; }.node-handle.bottom { top:auto;left:calc(50% - 4px);bottom:-5px; }.node-handle.top { left:calc(50% - 4px);top:-5px; }
+    .n-charter { left:20px;top:155px; }.n-orch { left:220px;top:155px; }.n-build { left:430px;top:55px; }.n-qa { left:430px;top:270px; }.n-ship { left:650px;top:160px; }
+    .graph-readout { display:flex;justify-content:space-between;gap:10px;padding:8px 2px 0;color:#69838c;font:8px var(--mono); }.graph-readout strong { color:var(--blue);font-weight:500; }.graph-key { display:flex;gap:12px; }.graph-key span { display:flex;align-items:center;gap:5px; }.graph-key i { width:6px;height:6px;background:var(--green);border-radius:50%; }.graph-key span:nth-child(2) i { background:var(--blue); }.graph-key span:nth-child(3) i { background:var(--yellow); }
+    .graph-minimap { position:absolute;right:13px;top:12px;width:124px;height:64px;border:1px solid #273e47;border-radius:4px;background:rgba(10,19,25,.87);opacity:.88; }
+    .agent-row { border-color:#344c32;background:linear-gradient(90deg,rgba(198,251,87,.07),rgba(12,21,28,.9));border-radius:6px; }.agent-mark { background:#192719;color:var(--green);border:1px solid #43592e;border-radius:5px; }.agent-info strong { color:#d6e9db; }.agent-info span { color:#789086; }.agent-state { color:var(--green); }.agent-state i { background:var(--green);box-shadow:0 0 9px var(--green);animation:blink 1.4s infinite; }
+    .detail-grid { gap:8px; }.detail-tile { background:#0a1319;border-color:#20343d;border-radius:6px; }.detail-tile h4 { color:#77919a; }.file-row,.test-row { border-color:#1d2e37;color:#9cb0b5; }.file-row code { color:#b7d5dc; }.test-ok { color:var(--green); }.test-wait { color:var(--yellow); }
+    .agent-panel { padding:15px; }.agent-profile { border-color:#28505a;background:linear-gradient(100deg,#10252c,#101920);border-radius:6px; }.profile-orb { background:#14303a;color:var(--blue);border:1px solid #28515d; }.agent-profile strong { color:#dceff1; }.agent-profile small { color:#78929b; }.activity-title { color:#6f8992; }.activity { border-color:#29414a; }.activity-item { color:#9bb1b7; }.activity-item::before { background:var(--blue);border-color:#0d151c;box-shadow:0 0 0 1px #367280; }.activity-item.current::before { background:var(--green);box-shadow:0 0 0 1px #66853e,0 0 9px rgba(198,251,87,.6); }.activity-item time { color:#607a83; }
+    .permission-box { background:#201d15;border-color:#514426;border-radius:6px; }.permission-title { color:var(--yellow); }.permission-box p { color:#aa9b73; }.permission-actions button { background:#151a18;border-color:#514426;color:#d5c48c;border-radius:4px; }.permission-actions button:first-child { background:#344323;border-color:#657d39;color:var(--green); }
+    .feedback-panel { border-color:#29434d; }.feedback-head h3 { font-size:14px; }.feedback-head small { color:#68828b; }.feedback-form input { color:#daebee;background:#091218;border-color:#28414b;border-radius:5px; }.feedback-form input:focus { border-color:var(--blue);box-shadow:0 0 0 3px rgba(66,223,255,.09); }.feedback-form input::placeholder { color:#526c75; }.feedback-note { color:#69838b; }
+    .delivery-item { border-color:#1d3038; }.delivery-item strong { color:#c8dadd; }.delivery-item small { color:#6f8891; }.delivery-icon { background:#17251a;color:var(--green); }.delivery-state { color:var(--green); }
+    .toast { background:#14252c;border:1px solid #31525b;color:#dff7fa;box-shadow:0 15px 50px rgba(0,0,0,.4),0 0 18px rgba(66,223,255,.1); }
+    .modal-backdrop { background:rgba(1,5,8,.78); }.modal { background:#0d151c;border-color:#2b444e;border-radius:8px;box-shadow:0 30px 90px rgba(0,0,0,.65),0 0 40px rgba(66,223,255,.07); }.modal h2 { color:#e9fafd;font:600 22px var(--sans);text-transform:uppercase; }.modal p { color:#829aa2; }.field label { color:#78929a; }.field input { color:#e1f2f5;background:#081117;border-color:#28414b;border-radius:5px; }.field input:focus { border-color:var(--blue); }
+    .screen { animation:screen-enter .48s cubic-bezier(.2,.8,.2,1) both; }.project-card { animation:card-enter .42s cubic-bezier(.2,.8,.2,1) both; }.project-card:nth-child(2) { animation-delay:.07s; }.project-card:nth-child(3) { animation-delay:.14s; }
+    @keyframes blink { 0%,100%{opacity:1}50%{opacity:.42} }
+    @keyframes node-breathe { 0%,100%{box-shadow:0 0 0 4px rgba(255,120,95,.07),0 0 12px rgba(255,120,95,.1)}50%{box-shadow:0 0 0 6px rgba(255,120,95,.11),0 0 22px rgba(255,120,95,.25)} }
+    @keyframes edge-travel { to { stroke-dashoffset:-34; } }
+    @keyframes node-enter { from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)} }
+    @keyframes screen-enter { from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)} }
+    @keyframes card-enter { from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)} }
+    /* Session agent map */
+    .workspace-tabs { display:flex;align-items:center;gap:5px;margin:0 0 13px;border-bottom:1px solid #1c3038; }
+    .workspace-tab { display:inline-flex;align-items:center;gap:8px;position:relative;padding:10px 13px 11px;border:0;background:transparent;color:#718992;font:8px var(--mono);letter-spacing:.1em;text-transform:uppercase; }
+    .workspace-tab:hover { color:#c2d6da; }.workspace-tab.active { color:#e5f7f9; }.workspace-tab.active::after { content:"";position:absolute;height:2px;left:10px;right:10px;bottom:-1px;background:var(--blue);box-shadow:0 0 10px rgba(66,223,255,.52); }
+    .tab-signal { width:6px;height:6px;border-radius:50%;background:var(--blue);box-shadow:0 0 8px var(--blue); }
+    .workspace-tabs-note { margin-left:auto;padding:0 4px;color:#435b63;font:7px var(--mono);letter-spacing:.11em; }
+    .session-map-view { display:grid;gap:12px; }
+    .session-heading { display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:2px 2px 3px; }
+    .map-eyebrow { display:flex;align-items:center;gap:7px;color:#71909a;font:7px var(--mono);letter-spacing:.14em; }
+    .map-eyebrow i { width:6px;height:6px;border-radius:50%;background:var(--orange);box-shadow:0 0 9px var(--orange);animation:blink 1.6s infinite; }
+    .session-heading h2 { margin:7px 0 4px;color:#e7f4f6;font:500 22px var(--mono);letter-spacing:-.04em; }
+    .session-heading p { margin:0;color:#718991;font:9px/1.5 var(--sans); }
+    .session-counters { display:flex;align-items:center;gap:14px;padding:8px 11px;border:1px solid #20343d;border-radius:5px;background:rgba(10,18,24,.75); }
+    .session-counters div { display:grid;gap:2px; }.session-counters strong { color:#e3f5f7;font:500 15px var(--mono); }.session-counters span { color:#6e8992;font:7px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap; }.session-counters i { height:24px;width:1px;background:#263b43; }
+    .network-stage { padding:14px 16px 16px;overflow:hidden; }
+    .network-stage-head { display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px; }
+    .network-stage-head .panel-title { margin:0; }.network-stage-head .panel-title h3 { color:#d9ebee;font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase; }.network-stage-head .panel-title small { font:7px var(--mono); }
+    .sample-tag { border:1px solid #4e4127;background:rgba(255,211,107,.055);border-radius:3px;padding:5px 7px;color:#c5a85d;font:7px var(--mono);letter-spacing:.09em;white-space:nowrap; }
+    .network-rail { display:grid;grid-template-columns:minmax(160px,.88fr) 35px minmax(220px,1.2fr) 35px minmax(190px,.95fr);align-items:center; }
+    .map-node { display:flex;flex-direction:column;min-width:0;min-height:132px;padding:11px 12px;text-align:left;border:1px solid #293d47;border-radius:5px;background:linear-gradient(145deg,#111c23,#0a1319);color:#c8dbdf;transition:transform .18s,border-color .18s,box-shadow .18s; }
+    button.map-node { cursor:pointer; }.map-node:hover { transform:translateY(-2px);border-color:#4b6972; }.map-node.selected { border-color:var(--map-accent,var(--blue));box-shadow:0 0 0 1px color-mix(in srgb,var(--map-accent,var(--blue)) 25%,transparent),0 0 22px color-mix(in srgb,var(--map-accent,var(--blue)) 12%,transparent); }
+    .map-advisor { --map-accent:#ba8dff; }.map-orchestrator { --map-accent:var(--orange); }.map-tools { --map-accent:var(--green); }
+    .map-node-top { display:flex;align-items:center;gap:7px;min-width:0; }.map-icon { display:grid;place-items:center;flex:0 0 auto;width:22px;height:22px;border:1px solid rgba(186,141,255,.34);border-radius:4px;background:rgba(186,141,255,.08);color:#c8a7ff;font:8px var(--mono); }.tool-glyph { border-color:rgba(198,251,87,.3);background:rgba(198,251,87,.07);color:var(--green); }
+    .map-overline { min-width:0;color:#728b94;font:7px var(--mono);letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }.map-node-state { margin-left:auto;color:#91a5aa;font:7px var(--mono);white-space:nowrap; }.map-node-state.live { color:var(--green); }
+    .map-node-title { margin-top:12px;color:#e6f5f7;font:500 13px var(--mono); }.map-node-copy { margin-top:4px;color:#7f989f;font:8px/1.45 var(--sans); }.map-node-foot { display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:9px;color:#69818a;font:7px var(--mono);border-top:1px solid #1c3038; }.map-node-foot b { color:#a9c0c5;font-weight:500; }
+    .agent-sprite { position:relative;display:block;flex:0 0 25px;width:25px;height:25px;border:1px solid #79533a;border-radius:4px;background:linear-gradient(135deg,#37261e,#211a17);overflow:hidden; }.agent-sprite::before { content:"";position:absolute;left:8px;top:6px;width:8px;height:8px;background:#ff9a5e;box-shadow:-4px 4px 0 #ff9a5e,4px 4px 0 #ff9a5e,-4px 8px 0 #ff9a5e,4px 8px 0 #ff9a5e,0 12px 0 #ff9a5e; }.agent-sprite i { position:absolute;z-index:1;left:9px;top:10px;width:2px;height:2px;background:#111820;box-shadow:5px 0 #111820; }
+    .map-link { position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;color:#66818a;font:6px var(--mono);letter-spacing:.08em;text-transform:uppercase; }.map-link::after { content:"";position:absolute;right:2px;top:calc(50% - 3px);border-top:3px solid transparent;border-bottom:3px solid transparent;border-left:4px solid #577078; }.map-link i { position:relative;width:100%;height:1px;background:#34505a; }.map-link i::after { content:"";position:absolute;top:-2px;left:0;width:5px;height:5px;border-radius:50%;background:var(--orange);box-shadow:0 0 8px var(--orange);animation:signal-pass 2.4s ease-in-out infinite; }.tools-link i::after { background:var(--green);box-shadow:0 0 8px var(--green);animation-delay:.8s; }
+    @keyframes signal-pass { 0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:calc(100% - 5px);opacity:0} }
+    .tool-counts { display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;margin:8px 0 7px;color:#77918b;font:7px var(--mono); }.tool-counts span { display:flex;gap:5px;align-items:baseline; }.tool-counts b { color:var(--green);font-size:9px;font-weight:500; }
+    .session-columns { display:grid;grid-template-columns:minmax(250px,.78fr) minmax(0,1.45fr);gap:12px;align-items:start; }
+    .map-panel { min-width:0;padding:14px 15px; }.map-panel .panel-title { margin-bottom:11px; }.map-panel .panel-title h3,.session-log .panel-title h3 { color:#d9ebee;font:500 10px var(--mono);letter-spacing:.055em;text-transform:uppercase; }.map-panel .panel-title small,.session-log .panel-title small { font:7px var(--mono); }
+    .catalog-total { display:flex;align-items:center;gap:9px;padding:9px 10px;margin-bottom:6px;background:rgba(66,223,255,.035);border-left:2px solid var(--blue); }.catalog-total strong { color:var(--blue);font:500 25px var(--mono);text-shadow:0 0 13px rgba(66,223,255,.18); }.catalog-total span { color:#8da5ab;font:8px/1.4 var(--mono); }.catalog-total b { margin-left:auto;color:#55717a;font:7px var(--mono);white-space:nowrap; }
+    .catalog-row { display:flex;align-items:center;gap:9px;padding:9px 2px;border-bottom:1px solid #1b2c34; }.catalog-row:last-child { border-bottom:0;padding-bottom:2px; }.catalog-index { color:#47616b;font:7px var(--mono); }.catalog-copy { display:grid;gap:3px;min-width:0;flex:1; }.catalog-copy b { color:#c7d9dc;font:500 8px var(--mono); }.catalog-copy small { color:#66818a;font:7px var(--mono); }.catalog-count { display:grid;place-items:center;min-width:25px;height:22px;border:1px solid #293e46;border-radius:3px;color:#9cb1b6;font:8px var(--mono); }
+    .invocation-list { display:grid;gap:6px; }.invocation-card { display:flex;align-items:stretch;gap:10px;width:100%;padding:9px 10px;text-align:left;border:1px solid #20343d;border-radius:4px;background:#0a1319;color:#c6dadd;transition:border-color .16s,background .16s; }.invocation-card:hover { border-color:#46616a;background:#0d1920; }.invocation-card.selected { border-color:#688c3c;background:linear-gradient(90deg,rgba(198,251,87,.055),#0a1319 35%); }.invocation-rail { width:2px;flex:0 0 2px;margin:1px 0;background:#354850; }.active-rail { background:var(--green);box-shadow:0 0 8px rgba(198,251,87,.55); }.done-rail { background:#bb8bff; }.wait-rail { background:#53666d; }
+    .invocation-body { display:flex;flex-direction:column;gap:4px;min-width:0;flex:1; }.invocation-top { display:flex;justify-content:space-between;align-items:center;gap:8px;color:#78929a;font:7px var(--mono);letter-spacing:.08em; }.invocation-top b { margin-left:3px;color:#a8bcc1;font-weight:500; }.invocation-status { white-space:nowrap;font:7px var(--mono); }.active-status { color:var(--green); }.active-status i { display:inline-block;width:5px;height:5px;margin-right:5px;border-radius:50%;background:var(--green);box-shadow:0 0 7px var(--green);animation:blink 1.3s infinite; }.done-status { color:#ba91ff; }.queued-status { color:#d3b55f; }
+    .invocation-body>strong { color:#d8e8eb;font:500 9px var(--mono); }.invocation-body>small { color:#6e8790;font:7px var(--mono); }.invocation-progress { display:block;height:2px;margin-top:2px;background:#1b3038; }.invocation-progress i { display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--green));box-shadow:0 0 7px rgba(66,223,255,.25); }.invocation-tools { align-self:center;min-width:32px;text-align:center;color:#d1e1e3;font:10px var(--mono); }.invocation-tools small { color:#5f7880;font:6px var(--mono); }
+    .session-inspector { margin-top:10px;padding:10px 11px;border:1px solid #283d45;border-radius:4px;background:#0c171d; }.inspector-head { display:flex;align-items:center;gap:9px; }.inspect-mark { display:grid;place-items:center;width:25px;height:25px;border:1px solid #52683b;background:#1a2517;color:var(--green);font:8px var(--mono); }.inspector-head>span:nth-child(2) { display:grid;gap:3px;flex:1; }.inspector-head small { color:#6b858d;font:6px var(--mono);letter-spacing:.1em; }.inspector-head strong { color:#dcebed;font:500 9px var(--mono); }.inspector-head>b { color:var(--green);font:7px var(--mono);font-weight:500; }.session-inspector p { margin:8px 0;color:#8da4aa;font:8px/1.5 var(--sans); }.inspector-meta { display:flex;flex-wrap:wrap;gap:7px 14px;padding-top:7px;border-top:1px solid #1d3037;color:#58717a;font:6px var(--mono); }.inspector-meta b { color:#a0b5b9;font-weight:500; }
+    .return-card { display:flex;align-items:center;gap:11px;padding:11px 13px;border:1px solid #57333a;border-left:2px solid #ff6878;border-radius:4px;background:linear-gradient(100deg,rgba(255,104,120,.075),rgba(16,19,24,.96) 47%); }.return-icon { display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border:1px solid #77454c;border-radius:50%;color:#ff8c98;font:17px var(--mono); }.return-copy { display:grid;gap:4px;min-width:0;flex:1; }.return-copy>span { color:#c77e85;font:7px var(--mono);letter-spacing:.09em; }.return-copy strong { color:#f0d9db;font:500 9px var(--mono); }.return-copy small { color:#98787d;font:7px var(--mono); }.return-state { color:#ff8995;font:7px var(--mono);white-space:nowrap; }
+    .session-log { padding:13px 15px; }.session-log .panel-title { margin-bottom:9px; }.session-events { display:grid;grid-template-columns:repeat(4,minmax(0,1fr)); }.session-event { display:grid;grid-template-columns:auto 7px 1fr;align-items:start;gap:5px 7px;padding:9px 10px 7px;border-left:1px solid #22363e;min-width:0; }.session-event:first-child { border-left:0;padding-left:0; }.session-event time { grid-column:1 / -1;color:#607982;font:7px var(--mono); }.session-event span { color:#88a0a6;font:7px/1.4 var(--mono); }.session-event span b { color:#c6d9dd;font-weight:500; }.session-event>small { grid-column:3;color:#58717a;font:6px var(--mono);letter-spacing:.08em; }.log-dot { width:6px;height:6px;margin-top:2px;border-radius:50%; }.purple-dot { background:#ba8dff;box-shadow:0 0 7px rgba(186,141,255,.5); }.orange-dot { background:var(--orange);box-shadow:0 0 7px rgba(255,120,95,.45); }.red-dot { background:#ff6878;box-shadow:0 0 7px rgba(255,104,120,.45); }.green-dot { background:var(--green);box-shadow:0 0 7px rgba(198,251,87,.45); }
+    @media(max-width:1120px) { .workspace-grid { grid-template-columns:minmax(0,1.2fr) minmax(270px,.8fr); }.flow-panel { padding:14px; } }
+    @media(max-width:1120px) { .network-rail { grid-template-columns:minmax(145px,.9fr) 26px minmax(205px,1.2fr) 26px minmax(170px,.95fr); }.session-columns { grid-template-columns:minmax(230px,.8fr) minmax(0,1.2fr); } }
+    @media(max-width:850px) { .main { background-size:36px 36px,36px 36px,7px 7px; }.workspace-grid { grid-template-columns:1fr; }.graph-readout { flex-wrap:wrap; }.flow-canvas { height:405px; }.network-rail { grid-template-columns:1fr 22px 1.2fr 22px 1fr; }.session-columns { grid-template-columns:1fr; }.catalog-list { display:grid;grid-template-columns:1fr 1fr;column-gap:14px; }.catalog-row:nth-child(2) { border-top:0; }.session-events { grid-template-columns:repeat(2,minmax(0,1fr));row-gap:5px; }.session-event:nth-child(3) { border-left:0;padding-left:0; } }
+    @media(max-width:650px) { .session-heading { align-items:flex-start;flex-direction:column; }.session-counters { width:100%;justify-content:space-between; }.network-rail { grid-template-columns:1fr;gap:0; }.map-node { min-height:118px; }.map-link { height:26px;flex-direction:row;justify-content:center; }.map-link i { position:absolute;left:calc(50% - .5px);top:0;width:1px;height:100%; }.map-link i::after { top:0;left:-2px;animation:signal-drop 2.4s ease-in-out infinite; }.map-link::after { right:auto;top:auto;bottom:2px;transform:rotate(90deg); }.tools-link i::after { animation-delay:.8s; }.map-link span { padding:2px 5px;background:#0c151b;z-index:1; }.tool-counts { grid-template-columns:repeat(4,1fr); }.workspace-tabs-note { display:none; }.session-event { padding-right:5px;padding-left:7px; } }
+    @keyframes signal-drop { 0%{top:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{top:calc(100% - 5px);opacity:0} }
+    @media(max-width:560px) { .graph-toolbar { align-items:flex-start; }.workspace-title h1 { font-size:27px; }.flow-canvas { height:390px; }.graph-readout { font-size:7px; }.graph-key { gap:8px; }.project-main { gap:11px; }.lower-grid { gap:9px; }.workspace-tab { padding:9px 8px 10px;font-size:7px; }.session-heading h2 { font-size:19px; }.network-stage { padding:12px 11px; }.session-counters { gap:8px;padding:8px; }.session-counters strong { font-size:13px; }.session-counters span { font-size:6px; }.catalog-list { grid-template-columns:1fr; }.catalog-row:nth-child(2) { border-top:1px solid #1b2c34; }.catalog-total b { font-size:6px; }.invocation-top { flex-wrap:wrap; }.return-card { align-items:flex-start; }.return-state { padding-top:4px; }.session-events { grid-template-columns:1fr; }.session-event,.session-event:nth-child(3) { border-left:0;border-top:1px solid #1b2c34;padding:8px 0;grid-template-columns:62px 7px 1fr; }.session-event:first-child { border-top:0; }.session-event time { grid-column:auto; }.session-event>small { grid-column:3; } }
+    @media(prefers-reduced-motion:reduce) { .runtime-light,.stage-node.active,.agent-state i,.graph-live i,.edge-flow,.screen,.project-card,.map-eyebrow i,.map-link i::after,.active-status i { animation:none!important; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M5 7.5 12 4l7 3.5v9L12 20l-7-3.5zM5 7.5l7 3.6 7-3.6M12 11.1V20" stroke="currentColor" stroke-width="1.15"/><circle cx="12" cy="11" r="2" fill="#070b10" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="7.5" r="1.3" fill="currentColor"/><circle cx="19" cy="7.5" r="1.3" fill="currentColor"/></svg>
+        </div>
+        <div class="brand-copy"><strong>NEXUS / AGENT OPS</strong><span>local orchestration layer</span></div>
+      </div>
+      <div class="nav-label">Espacio de trabajo</div>
+      <div class="nav-list">
+        <button class="nav-item active" id="navMission" onclick="showDashboard()" aria-label="Mission Control">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2" stroke="currentColor"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2" stroke="currentColor"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2" stroke="currentColor"/><path d="M13.5 17h7M17 13.5v7" stroke="currentColor" stroke-linecap="round"/></svg>
+          <span>Mission Control</span><span class="nav-badge">03</span>
+        </button>
+        <button class="nav-item" onclick="toast('La vista de historial pertenece a la siguiente iteración.')" aria-label="Historial">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 12a8 8 0 1 0 2.35-5.65L4 8.7" stroke="currentColor" stroke-linecap="round"/><path d="M4 4.5v4.2h4.2M12 7.5V12l3 1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Historial</span>
+        </button>
+        <button class="nav-item" onclick="toast('Los ajustes de proveedor se definirán después del primer CLI.')" aria-label="Ajustes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z" stroke="currentColor"/><path d="m19.2 13.4 1.1.9-1.7 2.9-1.4-.5a7.5 7.5 0 0 1-1.3.8l-.3 1.5h-3.3l-.3-1.5a7.5 7.5 0 0 1-1.3-.8l-1.4.5-1.7-2.9 1.1-.9a6.9 6.9 0 0 1 0-1.5l-1.1-.9 1.7-2.9 1.4.5a7.5 7.5 0 0 1 1.3-.8l.3-1.5h3.3l.3 1.5a7.5 7.5 0 0 1 1.3.8l1.4-.5 1.7 2.9-1.1.9a6.9 6.9 0 0 1 0 1.5Z" stroke="currentColor" stroke-linejoin="round"/></svg>
+          <span>Ajustes</span>
+        </button>
+      </div>
+      <div class="sidebar-spacer"></div>
+      <div class="runtime-card">
+        <div class="runtime-head"><span>Runtime de muestra</span><i class="runtime-light"></i></div>
+        <div class="runtime-sub">Go · local · sin modelo conectado</div>
+        <div class="runtime-meter"><i></i></div>
+      </div>
+      <div class="account-row">
+        <div class="avatar">ER</div>
+        <div><strong>Espacio personal</strong><small>Sesión de demostración</small></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="crumb"><span>Mission Control</span><span>／</span><strong id="breadcrumbCurrent">Proyectos</strong></div>
+        <div class="top-actions">
+          <div class="sync-note"><i></i><span>DEMO STREAM · LOCAL</span></div>
+          <button class="icon-button" onclick="toast('La configuración de cuenta se abrirá en el producto real.')" aria-label="Configuración de cuenta">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3" stroke="currentColor"/><path d="M5.5 20c.8-3.2 3.1-4.8 6.5-4.8s5.7 1.6 6.5 4.8" stroke="currentColor" stroke-linecap="round"/><path d="M18.5 5.5h3m-1.5-1.5v3" stroke="currentColor" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <section class="page screen visible" id="dashboardScreen">
+        <header class="page-head">
+          <div>
+            <div class="eyebrow">NEXUS / 25.11.26 <span style="color:var(--muted)">/ agent operations grid</span></div>
+            <h1>Control de agentes</h1>
+            <p class="page-sub">Tres canales de trabajo · telemetría y actividad simuladas para este concepto de MVP.</p>
+          </div>
+          <button class="primary-button" onclick="openModal()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            Nuevo proyecto
+          </button>
+        </header>
+
+        <div class="stats">
+          <div class="stat"><div><div class="stat-label">Proyectos activos</div><div class="stat-value" id="activeProjectCount">03</div><div class="stat-note">en distintos flujos</div></div><div class="stat-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 6.5h6l2 2h8v9H4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 8.5h16" stroke="currentColor" stroke-width="1.5"/></svg></div></div>
+          <div class="stat"><div><div class="stat-label">Ejecuciones activas</div><div class="stat-value">04</div><div class="stat-note">2 proyectos con agentes</div></div><div class="stat-icon orange"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M13.5 2.8 5 13h6l-.5 8.2L19 11h-6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div></div>
+          <div class="stat"><div><div class="stat-label">Revisión necesaria</div><div class="stat-value" style="color:var(--yellow)">02</div><div class="stat-note">una espera aprobación</div></div><div class="stat-icon yellow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3.5 21 20H3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9v4.5m0 3h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div></div>
+          <div class="stat"><div><div class="stat-label">Uso ilustrativo</div><div class="stat-value">$1.38</div><div class="stat-note">dato de muestra · no es cuota</div></div><div class="stat-icon blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3.5v17m5-12.5c-.5-1.2-2-2-5-2-2.5 0-4.2 1.1-4.2 2.9 0 4.4 9.2 1.6 9.2 6 0 1.9-1.8 3.1-4.7 3.1-2.7 0-4.5-.9-5.3-2.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div></div>
+        </div>
+
+        <div class="section-head">
+          <div><h2>Proyectos</h2><p>Canales de trabajo · abre uno para inspeccionar el flujo completo</p></div>
+          <div class="section-meta">ordenados por actividad reciente</div>
+        </div>
+        <div class="project-list" id="projectList"></div>
+
+        <div class="lower-grid">
+          <section class="panel">
+            <div class="panel-title"><h3>Últimos eventos</h3><small>de ejecuciones locales</small></div>
+            <div class="event-list" id="globalEvents">
+              <div class="event"><time class="event-time">10:42</time><i class="event-pin orange"></i><div class="event-text"><b>Worker implementador</b> guardó cambios en `inventory_service.go`.<small>ORQUESTA DE INVENTARIO · INV-12</small></div></div>
+              <div class="event"><time class="event-time">10:37</time><i class="event-pin"></i><div class="event-text"><b>QA local</b> terminó 14 pruebas; 13 pasaron, 1 requiere revisión.<small>GATEWAY DE MODELOS · QA-08</small></div></div>
+              <div class="event"><time class="event-time">10:24</time><i class="event-pin blue"></i><div class="event-text"><b>Se solicitó aprobación</b> para ampliar el alcance del proyecto.<small>ESPACIO PERSONAL · CAMBIO-03</small></div></div>
+            </div>
+          </section>
+          <section class="panel usage-panel">
+            <div class="panel-title"><h3>Telemetría simulada</h3><small>demo</small></div>
+            <div class="usage-num">$1.38 <span>estimado</span></div>
+            <div class="usage-desc">Lectura ilustrativa para explorar cómo podría verse el uso por ejecución.</div>
+            <div class="usage-meter"><i></i></div>
+            <div class="usage-foot"><span>2.4 M tokens de muestra</span><span>4 runs demo</span></div>
+            <div class="usage-warning"><strong>Dato ficticio para el prototipo.</strong> No hay conexión con una cuenta, API ni cuota real del proveedor.</div>
+          </section>
+        </div>
+        <div class="footer-note">MVP VISUAL · LOS NOMBRES Y EVENTOS SON DATOS DE MUESTRA · NO HAY AGENTES CONECTADOS</div>
+      </section>
+
+      <section class="page screen" id="workspaceScreen">
+        <div class="workspace-head">
+          <div>
+            <button class="back-link" onclick="showDashboard()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="m14.5 5-7 7 7 7M8 12h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Todos los proyectos</button>
+            <div class="workspace-title"><h1 id="workspaceTitle">Orquesta de inventario</h1><span id="workspaceStatus" class="status-chip running"><i></i>Ejecutando</span></div>
+            <p class="page-sub" id="workspaceSubtitle">Servicio de inventario · repositorio local · Go + SQLite</p>
+          </div>
+          <div class="workspace-actions">
+            <button class="secondary-button" id="pauseButton" onclick="togglePause()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M8 5v14m8-14v14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Pausar proyecto</button>
+            <button class="secondary-button" onclick="toast('El proceso real se iniciaría desde el CLI configurado.')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M5 5.5h14v13H5zM8 9h8M8 12h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="m8 16 2 2 5-5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver cambios</button>
+          </div>
+        </div>
+
+        <div class="workspace-summary">
+          <div class="summary-cell"><span>Historias</span><strong>08 / 12</strong><small>4 por iniciar</small></div>
+          <div class="summary-cell"><span>Pruebas locales</span><strong>13 / 14</strong><small>1 requiere inspección</small></div>
+          <div class="summary-cell"><span>Agentes activos</span><strong>02</strong><small>1 worker · 1 QA</small></div>
+          <div class="summary-cell"><span>Uso ilustrativo</span><strong>$0.42</strong><small>valor simulado · no es cuota</small></div>
+        </div>
+
+        <div class="workspace-tabs" role="tablist" aria-label="Vistas del proyecto">
+          <button class="workspace-tab active" id="projectMapTab" type="button" role="tab" aria-controls="projectMapView" aria-selected="true" onclick="setWorkspaceMode('map')"><span class="tab-signal"></span>Mapa de agentes</button>
+          <button class="workspace-tab" id="projectFlowTab" type="button" role="tab" aria-controls="projectFlowView" aria-selected="false" onclick="setWorkspaceMode('flow')">Flujo del proyecto</button>
+          <span class="workspace-tabs-note">VISTAS DE LA MISMA SESIÓN</span>
+        </div>
+
+        <section class="session-map-view" id="projectMapView" role="tabpanel" aria-labelledby="projectMapTab">
+          <div class="session-heading">
+            <div><div class="map-eyebrow"><i></i>SESIÓN LOCAL / RUN INV-12-04</div><h2>Mapa de agentes</h2><p>Quién coordina, qué perfiles existen y qué ejecuciones están regresando resultados.</p></div>
+            <div class="session-counters" aria-label="Contadores ilustrativos de la sesión"><div><strong>41</strong><span>invocaciones</span></div><i></i><div><strong>02</strong><span>en ejecución</span></div><i></i><div><strong>19</strong><span>perfiles</span></div></div>
+          </div>
+
+          <section class="panel network-stage" aria-label="Relación entre asesor, orquestador y herramientas">
+            <div class="network-stage-head"><div class="panel-title"><h3>Control plane de la sesión</h3><small>simulación visual · CLI local</small></div><span class="sample-tag">DATOS DE MUESTRA</span></div>
+            <div class="network-rail">
+              <button class="map-node map-advisor" type="button" aria-pressed="false" onclick="selectSessionAgent('advisor',this)">
+                <span class="map-node-top"><span class="map-icon">AD</span><span class="map-overline">ENTRADA / CONTEXTO</span><span class="map-node-state">LISTO</span></span>
+                <strong class="map-node-title">Asesor</strong><span class="map-node-copy">Charter, feedback y decisiones del usuario.</span>
+                <span class="map-node-foot"><span>contexto del proyecto</span><b>INDEXADO</b></span>
+              </button>
+              <div class="map-link" aria-hidden="true"><i></i><span>brief</span></div>
+              <button class="map-node map-orchestrator selected" type="button" aria-pressed="true" onclick="selectSessionAgent('orchestrator',this)">
+                <span class="map-node-top"><span class="agent-sprite" aria-hidden="true"><i></i></span><span class="map-overline">COORDINACIÓN / RUN 04</span><span class="map-node-state live">ACTIVO</span></span>
+                <strong class="map-node-title">Orquestador</strong><span class="map-node-copy">Divide INV-12, asigna workers y revisa sus retornos.</span>
+                <span class="map-node-foot"><span>cola de tareas</span><b>02 WORKERS</b></span>
+              </button>
+              <div class="map-link tools-link" aria-hidden="true"><i></i><span>tools</span></div>
+              <div class="map-node map-tools">
+                <span class="map-node-top"><span class="map-icon tool-glyph">T</span><span class="map-overline">HERRAMIENTAS</span><span class="map-node-state">45 USOS</span></span>
+                <strong class="map-node-title">Acciones del CLI</strong>
+                <span class="tool-counts"><span><b>11</b> lectura</span><span><b>07</b> shell</span><span><b>23</b> escritura</span><span><b>04</b> búsqueda</span></span>
+                <span class="map-node-foot"><span>conteo acumulado</span><b>SIMULADO</b></span>
+              </div>
+            </div>
+          </section>
+
+          <div class="session-columns">
+            <section class="panel map-panel roster-panel">
+              <div class="panel-title"><h3>Perfiles disponibles</h3><small>catálogo · no son ejecuciones</small></div>
+              <div class="catalog-total"><strong>19</strong><span>perfiles preparados<br>para esta sesión</span><b>05 CATEGORÍAS</b></div>
+              <div class="catalog-list">
+                <div class="catalog-row"><span class="catalog-index">01</span><span class="catalog-copy"><b>Implementación</b><small>código y cambios locales</small></span><span class="catalog-count">06</span></div>
+                <div class="catalog-row"><span class="catalog-index">02</span><span class="catalog-copy"><b>Exploración</b><small>repositorio y documentación</small></span><span class="catalog-count">04</span></div>
+                <div class="catalog-row"><span class="catalog-index">03</span><span class="catalog-copy"><b>Revisión</b><small>riesgos y calidad de cambios</small></span><span class="catalog-count">04</span></div>
+                <div class="catalog-row"><span class="catalog-index">04</span><span class="catalog-copy"><b>QA y pruebas</b><small>checks, regresión y criterios</small></span><span class="catalog-count">03</span></div>
+                <div class="catalog-row"><span class="catalog-index">05</span><span class="catalog-copy"><b>Plan y documentación</b><small>tareas, decisiones y entrega</small></span><span class="catalog-count">02</span></div>
+              </div>
+            </section>
+
+            <section class="panel map-panel executions-panel">
+              <div class="panel-title"><h3>Invocaciones de la sesión</h3><small>41 totales · 02 activas</small></div>
+              <div class="invocation-list">
+                <button class="invocation-card selected" type="button" aria-pressed="true" onclick="selectSessionAgent('builder',this)">
+                  <span class="invocation-rail active-rail"></span><span class="invocation-body"><span class="invocation-top"><span>GENERAL-PURPOSE <b>#41</b></span><span class="invocation-status active-status"><i></i>ACTIVO</span></span><strong>Validar reservas pendientes</strong><small>Implementador · INV-12 · escritura permitida</small><span class="invocation-progress"><i style="width:68%"></i></span></span><span class="invocation-tools">04<br><small>TOOLS</small></span>
+                </button>
+                <button class="invocation-card" type="button" aria-pressed="false" onclick="selectSessionAgent('explorer',this)">
+                  <span class="invocation-rail done-rail"></span><span class="invocation-body"><span class="invocation-top"><span>EXPLORE <b>#40</b></span><span class="invocation-status done-status">COMPLETADO</span></span><strong>Mapear flujo de movimientos</strong><small>Explorador · informe devuelto al orquestador</small><span class="invocation-progress"><i style="width:100%"></i></span></span><span class="invocation-tools">08<br><small>TOOLS</small></span>
+                </button>
+                <button class="invocation-card" type="button" aria-pressed="false" onclick="selectSessionAgent('qa',this)">
+                  <span class="invocation-rail wait-rail"></span><span class="invocation-body"><span class="invocation-top"><span>QA-REVIEW <b>#42</b></span><span class="invocation-status queued-status">EN COLA</span></span><strong>Verificar el diff y los criterios</strong><small>QA · inicia al terminar la implementación</small><span class="invocation-progress"><i style="width:8%"></i></span></span><span class="invocation-tools">00<br><small>TOOLS</small></span>
+                </button>
+              </div>
+              <div class="session-inspector" id="sessionInspector" aria-live="polite">
+                <div class="inspector-head"><span class="inspect-mark">W</span><span><small>SELECCIÓN / AGENTE</small><strong id="inspectName">Implementador · #41</strong></span><b id="inspectState">EJECUTANDO</b></div>
+                <p id="inspectTask">Actualiza la validación para impedir transferencias con stock reservado y devuelve el diff al orquestador.</p>
+                <div class="inspector-meta"><span>REPO <b>local / rama aislada</b></span><span>MODELO <b>configurado en CLI</b></span><span>USO <b>muestra, no cuota real</b></span></div>
+              </div>
+            </section>
+          </div>
+
+          <section class="return-card" aria-label="Retorno de resultados al orquestador">
+            <div class="return-icon">↶</div><div class="return-copy"><span>RETORNO / EXPLORER #40 → ORQUESTADOR</span><strong>Mapa de dependencias listo; detectó un criterio de reserva que faltaba cubrir.</strong><small>Resultado agregado a INV-12 · el orquestador lo incorporó al plan de implementación.</small></div><span class="return-state">RECIBIDO</span>
+          </section>
+
+          <section class="panel session-log">
+            <div class="panel-title"><h3>Traza de la sesión</h3><small>eventos de muestra · orden cronológico</small></div>
+            <div class="session-events">
+              <div class="session-event"><time>10:31:08</time><i class="log-dot purple-dot"></i><span><b>Asesor</b> incorporó feedback al contexto</span><small>INPUT</small></div>
+              <div class="session-event"><time>10:31:12</time><i class="log-dot orange-dot"></i><span><b>Orquestador</b> despachó explore #40</span><small>DISPATCH</small></div>
+              <div class="session-event"><time>10:34:51</time><i class="log-dot red-dot"></i><span><b>Resultado</b> regresó a la cola central</span><small>RETURN</small></div>
+              <div class="session-event"><time>10:35:02</time><i class="log-dot green-dot"></i><span><b>Implementador #41</b> empezó el cambio</span><small>ACTIVE</small></div>
+            </div>
+          </section>
+          <div class="footer-note">MAPA DE SESIÓN · PERFILES, EVENTOS, CONSUMO Y ESTADOS SON SIMULADOS · SIN CONEXIÓN A CUENTAS O CUOTAS REALES</div>
+        </section>
+
+        <section class="workspace-view" id="projectFlowView" role="tabpanel" aria-labelledby="projectFlowTab" hidden>
+        <div class="workspace-grid">
+          <section>
+            <div class="panel flow-panel">
+              <div class="flow-heading"><div><div class="eyebrow" style="margin-bottom:6px">Visual graph / run #INV-12-04</div><h2>Equipo de ejecución</h2></div><div class="section-meta">5 nodos · 2 workers</div></div>
+              <div class="graph-toolbar"><span class="graph-live"><i></i>Simulación de flujo · live preview</span><div class="graph-controls"><button type="button" onclick="zoomGraph(-0.1)" aria-label="Alejar">−</button><button type="button" onclick="fitGraph()" aria-label="Ajustar grafo">⌂</button><button type="button" onclick="zoomGraph(0.1)" aria-label="Acercar">+</button></div></div>
+              <div class="flow-canvas">
+                <div class="graph-inner" id="graphInner">
+                  <svg class="graph-edges" viewBox="0 0 850 405" aria-hidden="true">
+                    <defs><marker id="arrow-done" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6z" fill="#72913a"/></marker><marker id="arrow-live" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6z" fill="#42dfff"/></marker><marker id="arrow-wait" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6z" fill="#3a5057"/></marker></defs>
+                    <path class="edge-base edge-done" marker-end="url(#arrow-done)" d="M188 211 C204 211 204 211 220 211"/><path class="edge-flow" d="M188 211 C204 211 204 211 220 211"/>
+                    <path class="edge-base edge-live" marker-end="url(#arrow-live)" d="M388 211 C408 211 410 116 430 116"/><path class="edge-flow" d="M388 211 C408 211 410 116 430 116"/>
+                    <path class="edge-base edge-wait" marker-end="url(#arrow-wait)" d="M388 211 C408 211 410 326 430 326"/>
+                    <path class="edge-base edge-wait" marker-end="url(#arrow-wait)" d="M598 116 C628 116 620 211 650 211"/>
+                    <path class="edge-base edge-wait" marker-end="url(#arrow-wait)" d="M598 326 C628 326 620 211 650 211"/>
+                    <text class="edge-caption" x="193" y="197">CHARTER</text><text class="edge-caption" x="397" y="156">DISPATCH</text><text class="edge-caption" x="606" y="145">PATCH</text>
+                  </svg>
+                  <div class="graph-minimap" aria-hidden="true"><svg viewBox="0 0 124 64" width="124" height="64"><path d="M17 33h25M56 32l13-13M56 32l13 14M87 19l16 13M87 46l16-14" stroke="#42616b" stroke-width="1" fill="none"/><rect x="3" y="4" width="116" height="55" rx="3" fill="none" stroke="#42dfff" stroke-opacity=".34"/><circle cx="15" cy="33" r="4" fill="#c6fb57"/><circle cx="48" cy="33" r="4" fill="#42dfff"/><circle cx="74" cy="17" r="4" fill="#c6fb57"/><circle cx="74" cy="48" r="4" fill="#81969c"/><circle cx="108" cy="33" r="4" fill="#81969c"/></svg></div>
+                  <button class="graph-node n-charter" type="button" onclick="selectGraphNode(this,'charter')" aria-label="Seleccionar nodo Charter">
+                    <span class="node-handle right"></span><div class="node-head"><span class="node-glyph">01</span><span class="node-kind">source / docs</span><span class="node-state">ready</span></div><div class="node-title">Charter del proyecto</div><div class="node-desc">alcance · restricciones · criterios</div><div class="node-footline"><span>contexto</span><strong>indexado</strong></div>
+                  </button>
+                  <button class="graph-node n-orch selected" type="button" onclick="selectGraphNode(this,'orchestrator')" aria-label="Seleccionar nodo Orquestador">
+                    <span class="node-handle left"></span><span class="node-handle right"></span><div class="node-head"><span class="node-glyph">02</span><span class="node-kind">control plane</span><span class="node-state">routing</span></div><div class="node-title">Orquestador</div><div class="node-desc">divide INV-12 en tareas verificables</div><div class="node-footline"><span>planificador</span><strong>2 workers</strong></div>
+                  </button>
+                  <button class="graph-node n-build is-live" type="button" onclick="selectGraphNode(this,'builder')" aria-label="Seleccionar nodo Implementador">
+                    <span class="node-handle left"></span><span class="node-handle bottom"></span><div class="node-head"><span class="node-glyph">03</span><span class="node-kind">worker / build</span><span class="node-state">active</span></div><div class="node-title">Implementador</div><div class="node-desc">ajusta validación de reservas</div><div class="node-footline"><span>run 04</span><strong>streaming <b class="cursor-block">▌</b></strong></div>
+                  </button>
+                  <button class="graph-node n-qa is-waiting" type="button" onclick="selectGraphNode(this,'qa')" aria-label="Seleccionar nodo QA">
+                    <span class="node-handle left"></span><span class="node-handle top"></span><span class="node-handle right"></span><div class="node-head"><span class="node-glyph">04</span><span class="node-kind">worker / verify</span><span class="node-state">queued</span></div><div class="node-title">QA & auditoría</div><div class="node-desc">14 checks · regresión · criterios</div><div class="node-footline"><span>espera diff</span><strong>13 / 14</strong></div>
+                  </button>
+                  <button class="graph-node n-ship is-waiting" type="button" onclick="selectGraphNode(this,'integrator')" aria-label="Seleccionar nodo Integración">
+                    <span class="node-handle left"></span><div class="node-head"><span class="node-glyph">05</span><span class="node-kind">worker / merge</span><span class="node-state">gated</span></div><div class="node-title">Integración & entrega</div><div class="node-desc">revisión humana antes de cerrar</div><div class="node-footline"><span>guardrail</span><strong>approval</strong></div>
+                  </button>
+                </div>
+              </div>
+              <div class="graph-readout"><span>FOCUS / <strong id="graphSelection">ORQUESTADOR · planificación activa</strong></span><span class="graph-key"><span><i></i>ACTIVO</span><span><i></i>ENLACE</span><span><i></i>EN COLA</span></span></div>
+              <div class="agent-row">
+                <div class="agent-mark"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="3.5" stroke="currentColor" stroke-width="1.5"/></svg></div>
+                <div class="agent-info"><strong>Worker implementador</strong><span>CLI local · tarea INV-12 · rama aislada</span></div>
+                <div class="agent-state"><i></i>trabajando</div>
+              </div>
+              <div class="detail-grid">
+                <div class="detail-tile"><h4>Archivos observados</h4><div class="file-row"><code>internal/inventory_service.go</code><span style="color:var(--orange);font:8px var(--mono)">modificado</span></div><div class="file-row"><code>internal/inventory_service_test.go</code><span style="color:var(--green);font:8px var(--mono)">nuevo</span></div></div>
+                <div class="detail-tile"><h4>Validaciones</h4><div class="test-row"><span>go test ./internal/...</span><span class="test-ok">13 PASARON</span></div><div class="test-row"><span>criterio INV-12.3</span><span class="test-wait">PENDIENTE</span></div></div>
+              </div>
+            </div>
+            <div class="panel feedback-panel">
+              <div class="feedback-head"><h3>Feedback del proyecto</h3><small>se registra como propuesta</small></div>
+              <form class="feedback-form" onsubmit="submitFeedback(event)"><input id="feedbackInput" type="text" placeholder="Describe el ajuste que quieres proponer…" aria-label="Feedback del proyecto"><button class="secondary-button" type="submit">Proponer cambio <span aria-hidden="true">↗</span></button></form>
+              <p class="feedback-note">La propuesta se vincula con la tarea; el flujo aprobado cambia después de revisarla.</p>
+            </div>
+          </section>
+
+          <aside>
+            <section class="panel agent-panel">
+              <div class="panel-title"><h3>Stream del agente</h3><small>simulación</small></div>
+              <div class="agent-profile"><div class="profile-orb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="12" r="3.5" stroke="currentColor" stroke-width="1.5"/></svg></div><div><strong>Worker implementador</strong><small>run #INV-12-04 / demo</small></div><span class="status-chip running"><i></i>activo</span></div>
+              <div class="activity-title">Eventos simulados / stdout</div>
+              <div class="activity" id="activityList">
+                <div class="activity-item current"><b>Actualizando la validación de reservas</b><br>El servicio ahora rechaza movimientos con reservas pendientes.<time>ahora · evento del CLI</time></div>
+                <div class="activity-item">Añadió un caso de prueba para stock reservado.<time>hace 2 min · archivo modificado</time></div>
+                <div class="activity-item">Leyó contrato de inventario y criterio INV-12.3.<time>hace 4 min · contexto del proyecto</time></div>
+                <div class="activity-item">Ejecución iniciada desde la tarea aprobada.<time>10:31 · sesión local</time></div>
+              </div>
+              <div class="permission-box"><div class="permission-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M12 3.5 20 7v5.4c0 4.1-3.4 7-8 8.6-4.6-1.6-8-4.5-8-8.6V7z" stroke="currentColor" stroke-width="1.5"/><path d="m8.5 12 2.2 2.2 4.8-4.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Revisión solicitada</div><p>El agente quiere ejecutar una migración local para validar el esquema. El permiso todavía requiere tu aprobación.</p><div class="permission-actions"><button onclick="toast('Permiso concedido en esta vista de muestra.')">Aprobar una vez</button><button onclick="toast('Se mantuvo el permiso bloqueado.')">Rechazar</button></div></div>
+            </section>
+            <section class="panel" style="margin-top:13px">
+              <div class="panel-title"><h3>Actividad reciente</h3><small>este proyecto</small></div>
+              <div class="event-list">
+                <div class="event"><time class="event-time">10:42</time><i class="event-pin orange"></i><div class="event-text"><b>Archivo actualizado</b> por Worker implementador.<small>INV-12 · BUILD</small></div></div>
+                <div class="event"><time class="event-time">10:37</time><i class="event-pin"></i><div class="event-text"><b>13 pruebas pasaron</b>; quedó 1 criterio pendiente.<small>QA · RUN-13</small></div></div>
+                <div class="event"><time class="event-time">10:31</time><i class="event-pin blue"></i><div class="event-text"><b>Ejecución iniciada</b> desde el backlog aprobado.<small>CLI LOCAL · RUN-12</small></div></div>
+              </div>
+            </section>
+          </aside>
+        </div>
+        <div class="workspace-bottom">
+          <section class="panel"><div class="panel-title"><h3>Entregas recientes</h3><small>artefactos del proyecto</small></div><div class="delivery-item"><div class="delivery-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 3.5h8l4 4v13H6z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M14 3.5v4h4M9 12h6m-6 3h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div><div><strong>Plan de implementación INV-12</strong><small>Markdown · aprobado · rev. 2</small></div><span class="delivery-state">listo</span></div><div class="delivery-item"><div class="delivery-icon" style="background:#e5ebef;color:var(--blue)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="m8 8-4 4 4 4m8-8 4 4-4 4m-2-11-4 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><strong>Diff de implementación</strong><small>2 archivos · 48 líneas añadidas</small></div><span class="delivery-state" style="color:var(--blue)">en revisión</span></div></section>
+          <section class="panel usage-panel"><div class="panel-title"><h3>Ejecución de muestra</h3><small>demo local</small></div><div class="usage-num">$0.42 <span>simulado</span></div><div class="usage-desc">Valor ilustrativo para visualizar métricas por proceso.</div><div class="usage-meter"><i style="width:28%"></i></div><div class="usage-foot"><span>615 k tokens de muestra</span><span>1 run demo</span></div><div class="usage-warning"><strong>No hay lectura de una cuenta real.</strong> La cuota oficial del plan no se consulta en este prototipo.</div></section>
+        </div>
+        <div class="footer-note">VISTA DE PROYECTO · LOS NODOS MUESTRAN TAREAS Y EVENTOS, NO AGENTES FICTICIOS</div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <form class="modal" onsubmit="createProject(event)">
+      <h2 id="modalTitle">Nuevo proyecto</h2>
+      <p>Abre un canal de trabajo local. El repositorio se puede vincular después.</p>
+      <div class="field"><label for="newProjectName">Nombre del proyecto</label><input id="newProjectName" required maxlength="70" placeholder="Ej. Portal de operaciones"></div>
+      <div class="field"><label for="newProjectDescription">Descripción breve</label><input id="newProjectDescription" maxlength="120" placeholder="¿Qué resultado quieres conseguir?"></div>
+      <div class="modal-actions"><button class="secondary-button" type="button" onclick="closeModal()">Cancelar</button><button class="primary-button" type="submit">Crear canal <span aria-hidden="true">↗</span></button></div>
+    </form>
+  </div>
+
+  <script>
+    const checkIcon = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const nodeIcons = {
+      done: checkIcon,
+      active: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="M13.5 2.8 5 13h6l-.5 8.2L19 11h-6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+      waiting: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 7.5v5l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      review: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="m12 3.5 9 16H3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9v4m0 3h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
+    };
+    let projects = [
+      { id:'inventory', name:'Orquesta de inventario', summary:'Control de stock, reservas y movimientos.', tags:['Go','SQLite','repo local'], status:'running', progress:62, activeStage:2, agents:2, task:'INV-12 · Validar transferencias con reservas pendientes', latest:'10:42 · inventory_service.go actualizado', stages:['done','done','active','waiting','waiting'], subtitle:'Servicio de inventario · repositorio local · Go + SQLite' },
+      { id:'personal', name:'Centro de trabajo personal', summary:'Un espacio de trabajo con captura y revisión de tareas.', tags:['web','TypeScript','diseño'], status:'review', progress:34, activeStage:1, agents:1, task:'CAMBIO-03 · Aprobar ampliación de alcance', latest:'10:24 · espera aprobación del usuario', stages:['done','review','waiting','waiting','waiting'], subtitle:'Aplicación personal · propuesta de cambio pendiente' },
+      { id:'gateway', name:'Gateway de modelos', summary:'Enrutamiento, límites y observabilidad del servicio.', tags:['Go','HTTP/2','QA'], status:'running', progress:81, activeStage:3, agents:1, task:'QA-08 · Resolver una prueba de resiliencia', latest:'10:37 · 13 de 14 pruebas pasaron', stages:['done','done','done','active','waiting'], subtitle:'Servicio de enrutamiento · pruebas de resiliencia · Go' }
+    ];
+    let currentProject = projects[0];
+    let paused = false;
+    let toastTimer;
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    }
+    function stageMarkup(stages) {
+      const names = ['Charter','Backlog','Ejecución','QA','Entrega'];
+      return stages.map((state, index) => {
+        const line = index < stages.length - 1 ? `<i class="stage-line ${state === 'done' ? 'done' : ''}"></i>` : '';
+        return `<div class="stage"><div class="stage-node ${state}">${nodeIcons[state] || nodeIcons.waiting}<span class="stage-label">${names[index]}</span></div>${line}</div>`;
+      }).join('');
+    }
+    function renderProjects() {
+      const list = document.getElementById('projectList');
+      list.innerHTML = projects.map(project => {
+        const dot = project.status === 'review' ? 'review' : project.status === 'paused' ? 'paused' : '';
+        const statusLabel = project.status === 'review' ? 'Revisión pendiente' : project.status === 'paused' ? 'Pausado' : 'En ejecución';
+        const avatars = project.agents ? `<div class="agent-stack"><span class="agent-avatar">W</span>${project.agents > 1 ? '<span class="agent-avatar">Q</span>' : ''}<span class="agent-count">${project.agents} agente${project.agents > 1 ? 's' : ''}</span></div>` : '<span class="section-meta">sin ejecuciones</span>';
+        return `<article class="project-card" data-id="${escapeHTML(project.id)}">
+          <div class="project-main" onclick="openProject('${escapeHTML(project.id)}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProject('${escapeHTML(project.id)}')}">
+            <div><div class="project-name-row"><i class="project-dot ${dot}"></i><span class="project-name">${escapeHTML(project.name)}</span></div><p class="project-summary">${escapeHTML(project.summary)}</p><div class="project-tags">${project.tags.map(tag=>`<span class="tag">${escapeHTML(tag)}</span>`).join('')}<span class="tag">${statusLabel}</span></div></div>
+            <div class="flow-wrap"><div class="flow">${stageMarkup(project.stages)}</div></div>
+            <div class="open-hint"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M5 12h13m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          </div>
+          <div class="current-task"><div class="task-copy"><span class="task-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M5 5.5h14v13H5zM8 9h8m-8 3h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="m8 16 1.6 1.6L13 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><strong>${escapeHTML(project.task)}</strong><span>${escapeHTML(project.latest)}</span></div></div><div class="task-right">${avatars}<div class="progress-mini"><span>${project.progress}%</span><div class="progress-bar"><i style="width:${project.progress}%"></i></div></div></div></div>
+        </article>`;
+      }).join('');
+      document.getElementById('activeProjectCount').textContent = String(projects.length).padStart(2,'0');
+      document.querySelector('.nav-badge').textContent = String(projects.length).padStart(2,'0');
+    }
+    function showDashboard() {
+      document.getElementById('dashboardScreen').classList.add('visible');
+      document.getElementById('workspaceScreen').classList.remove('visible');
+      document.getElementById('breadcrumbCurrent').textContent = 'Proyectos';
+      document.getElementById('navMission').classList.add('active');
+    }
+    function setWorkspaceMode(mode) {
+      const showMap = mode === 'map';
+      const mapView = document.getElementById('projectMapView');
+      const flowView = document.getElementById('projectFlowView');
+      const mapTab = document.getElementById('projectMapTab');
+      const flowTab = document.getElementById('projectFlowTab');
+      mapView.hidden = !showMap;
+      flowView.hidden = showMap;
+      mapTab.classList.toggle('active', showMap);
+      flowTab.classList.toggle('active', !showMap);
+      mapTab.setAttribute('aria-selected', String(showMap));
+      flowTab.setAttribute('aria-selected', String(!showMap));
+    }
+    function openProject(id) {
+      currentProject = projects.find(project => project.id === id) || projects[0];
+      paused = currentProject.status === 'paused';
+      document.getElementById('workspaceTitle').textContent = currentProject.name;
+      document.getElementById('workspaceSubtitle').textContent = currentProject.subtitle || currentProject.summary;
+      document.getElementById('breadcrumbCurrent').textContent = currentProject.name;
+      document.getElementById('dashboardScreen').classList.remove('visible');
+      document.getElementById('workspaceScreen').classList.add('visible');
+      document.getElementById('navMission').classList.remove('active');
+      setWorkspaceMode('map');
+      updateWorkspaceStatus();
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+    function updateWorkspaceStatus() {
+      const badge = document.getElementById('workspaceStatus');
+      const isReview = currentProject.status === 'review';
+      if (paused) {
+        badge.className = 'status-chip paused'; badge.innerHTML = '◷ Pausado';
+        document.getElementById('pauseButton').innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="m8 5 11 7-11 7z" fill="currentColor"/></svg>Reanudar proyecto';
+      } else if (isReview) {
+        badge.className = 'status-chip paused'; badge.innerHTML = '◷ Revisión pendiente';
+        document.getElementById('pauseButton').innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M8 5v14m8-14v14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Pausar proyecto';
+      } else {
+        badge.className = 'status-chip running'; badge.innerHTML = '<i></i>Ejecutando';
+        document.getElementById('pauseButton').innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M8 5v14m8-14v14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Pausar proyecto';
+      }
+    }
+    function togglePause() {
+      paused = !paused;
+      currentProject.status = paused ? 'paused' : 'running';
+      updateWorkspaceStatus();
+      renderProjects();
+      toast(paused ? 'Proyecto pausado en esta vista de muestra.' : 'Proyecto reanudado en esta vista de muestra.');
+    }
+    function openModal() {
+      document.getElementById('modalBackdrop').classList.add('open');
+      document.getElementById('newProjectName').focus();
+    }
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+    function createProject(event) {
+      event.preventDefault();
+      const name = document.getElementById('newProjectName').value.trim();
+      const description = document.getElementById('newProjectDescription').value.trim() || 'Proyecto local listo para definir charter y backlog.';
+      if (!name) return;
+      const project = { id:'new-'+Date.now(), name, summary:description, tags:['nuevo','local'], status:'paused', progress:0, activeStage:0, agents:0, task:'Siguiente paso · importar el charter del proyecto', latest:'Canal creado · todavía sin ejecuciones', stages:['waiting','waiting','waiting','waiting','waiting'], subtitle:'Canal nuevo · agrega documentos y define el alcance' };
+      projects.unshift(project);
+      renderProjects();
+      closeModal();
+      document.querySelector('#modalBackdrop form').reset();
+      toast('Canal creado. El próximo paso es definir el charter.');
+    }
+    function submitFeedback(event) {
+      event.preventDefault();
+      const input = document.getElementById('feedbackInput');
+      const value = input.value.trim();
+      if (!value) return;
+      const row = document.createElement('div');
+      row.className = 'event';
+      row.innerHTML = `<time class="event-time">ahora</time><i class="event-pin blue"></i><div class="event-text"><b>Propuesta de cambio registrada.</b> ${escapeHTML(value)}<small>PENDIENTE DE REVISIÓN · ${escapeHTML(currentProject.name.toUpperCase())}</small></div>`;
+      const recent = document.querySelector('.workspace-grid aside .event-list');
+      if (recent) recent.prepend(row);
+      input.value = '';
+      toast('Propuesta guardada para revisión; no alteró el flujo todavía.');
+    }
+    function toast(message) {
+      const element = document.getElementById('toast');
+      element.textContent = message;
+      element.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => element.classList.remove('show'), 2500);
+    }
+    const nodeReadouts = { charter:'CHARTER · contexto indexado', orchestrator:'ORQUESTADOR · planificación activa', builder:'IMPLEMENTADOR · escribiendo cambios', qa:'QA · esperando los cambios', integrator:'INTEGRACIÓN · pendiente de aprobación' };
+    const sessionAgentDetails = {
+      advisor: { mark:'AD', name:'Asesor · contexto del proyecto', state:'LISTO', task:'Reúne el charter, la documentación y el feedback humano para que el orquestador pueda decidir qué tareas abrir.' },
+      orchestrator: { mark:'OR', name:'Orquestador · run 04', state:'ACTIVO', task:'Divide INV-12, mantiene el orden de ejecución y consolida el resultado de cada subagente antes de cerrar la entrega.' },
+      builder: { mark:'W', name:'Implementador · #41', state:'EJECUTANDO', task:'Actualiza la validación para impedir transferencias con stock reservado y devuelve el diff al orquestador.' },
+      explorer: { mark:'EX', name:'Explorador · #40', state:'COMPLETADO', task:'Mapeó dependencias y devolvió un criterio de reserva faltante; el resultado ya se incorporó al plan central.' },
+      qa: { mark:'QA', name:'QA reviewer · #42', state:'EN COLA', task:'Comenzará cuando termine la implementación para revisar el diff, ejecutar pruebas y comprobar los criterios de aceptación.' }
+    };
+    function selectSessionAgent(key, element) {
+      const detail = sessionAgentDetails[key];
+      if (!detail) return;
+      const group = element.classList.contains('map-node') ? '.map-node' : '.invocation-card';
+      document.querySelectorAll(group).forEach(item => {
+        item.classList.remove('selected');
+        item.setAttribute('aria-pressed', 'false');
+      });
+      element.classList.add('selected');
+      element.setAttribute('aria-pressed', 'true');
+      document.querySelector('.inspect-mark').textContent = detail.mark;
+      document.getElementById('inspectName').textContent = detail.name;
+      document.getElementById('inspectState').textContent = detail.state;
+      document.getElementById('inspectTask').textContent = detail.task;
+    }
+    let graphZoom = .92;
+    function selectGraphNode(node, key) {
+      document.querySelectorAll('.graph-node').forEach(item => item.classList.remove('selected'));
+      node.classList.add('selected');
+      document.getElementById('graphSelection').textContent = nodeReadouts[key] || 'NODO · seleccionado';
+    }
+    function zoomGraph(amount) {
+      graphZoom = Math.max(.82, Math.min(1.15, graphZoom + amount));
+      const inner = document.getElementById('graphInner');
+      inner.style.transform = `scale(${graphZoom})`;
+      inner.style.width = `${850 * graphZoom}px`;
+      inner.style.height = `${405 * graphZoom}px`;
+    }
+    function fitGraph() {
+      graphZoom = .92;
+      const inner = document.getElementById('graphInner');
+      inner.style.transform = 'scale(.92)';
+      inner.style.width = '782px';
+      inner.style.height = '373px';
+      document.querySelector('.flow-canvas').scrollTo({left:0,top:0,behavior:'smooth'});
+    }
+    document.getElementById('modalBackdrop').addEventListener('click', event => { if (event.target.id === 'modalBackdrop') closeModal(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeModal(); });
+    renderProjects();
+  </script>
+</body>
+</html>

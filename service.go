@@ -1,0 +1,197 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"missioncontrol/internal/gitx"
+	"missioncontrol/internal/procx"
+	"missioncontrol/internal/runner"
+	"missioncontrol/internal/store"
+)
+
+// MissionService es la fachada que expone el núcleo a la interfaz (puente Wails).
+// Mantiene la lógica en los paquetes internos; aquí solo se valida y delega.
+type MissionService struct {
+	st  *store.Store
+	run *runner.Runner
+}
+
+// wailsEmitter publica los cambios del núcleo como eventos de Wails.
+type wailsEmitter struct{}
+
+func (wailsEmitter) Event(e store.Event) {
+	if app := application.Get(); app != nil {
+		app.Event.Emit("mc:event", e)
+	}
+}
+
+func (wailsEmitter) Changed(projectID, taskID, runID string) {
+	if app := application.Get(); app != nil {
+		app.Event.Emit("mc:changed", map[string]string{"projectId": projectID, "taskId": taskID, "runId": runID})
+	}
+}
+
+// ---------- estado general ----------
+
+type SystemStatus struct {
+	ClaudeFound   bool   `json:"claudeFound"`
+	ClaudeVersion string `json:"claudeVersion"`
+	ActiveRuns    int    `json:"activeRuns"`
+	DataDir       string `json:"dataDir"`
+}
+
+func (s *MissionService) Status() SystemStatus {
+	st := SystemStatus{ActiveRuns: s.run.ActiveCount(), DataDir: dataDir()}
+	if out, err := procx.Output(context.Background(), "", "claude", "--version"); err == nil {
+		st.ClaudeFound, st.ClaudeVersion = true, strings.TrimSpace(out)
+	}
+	return st
+}
+
+// ---------- proyectos ----------
+
+type RepoInfo struct {
+	Root   string `json:"root"`
+	Branch string `json:"branch"`
+	Name   string `json:"name"`
+}
+
+// PickFolder abre el selector de carpetas del sistema.
+func (s *MissionService) PickFolder() (string, error) {
+	return application.Get().Dialog.OpenFile().
+		SetTitle("Selecciona el repositorio del proyecto").
+		CanChooseDirectories(true).CanChooseFiles(false).
+		PromptForSingleSelection()
+}
+
+// InspectRepo valida que la carpeta sea un repositorio git y sugiere valores.
+func (s *MissionService) InspectRepo(path string) (RepoInfo, error) {
+	ctx := context.Background()
+	root, err := gitx.TopLevel(ctx, path)
+	if err != nil {
+		return RepoInfo{}, err
+	}
+	root = filepath.Clean(root)
+	branch, _ := gitx.CurrentBranch(ctx, root)
+	return RepoInfo{Root: root, Branch: branch, Name: filepath.Base(root)}, nil
+}
+
+func (s *MissionService) ListProjects() ([]store.ProjectSummary, error) {
+	ps, err := s.st.ListProjects()
+	if ps == nil {
+		ps = []store.ProjectSummary{}
+	}
+	return ps, err
+}
+
+func (s *MissionService) GetProject(id string) (store.Project, error) { return s.st.GetProject(id) }
+
+func (s *MissionService) CreateProject(name, path, baseBranch, testCommand string) (store.Project, error) {
+	info, err := s.InspectRepo(path)
+	if err != nil {
+		return store.Project{}, err
+	}
+	p := store.Project{
+		Name:        strings.TrimSpace(name),
+		RepoPath:    info.Root,
+		BaseBranch:  strings.TrimSpace(baseBranch),
+		TestCommand: strings.TrimSpace(testCommand),
+	}
+	if p.Name == "" {
+		p.Name = info.Name
+	}
+	if p.BaseBranch == "" {
+		p.BaseBranch = info.Branch
+	}
+	if _, err := gitx.RevParse(context.Background(), p.RepoPath, p.BaseBranch); err != nil {
+		return store.Project{}, err
+	}
+	if err := s.st.CreateProject(&p); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return store.Project{}, errors.New("ese repositorio ya está registrado")
+		}
+		return store.Project{}, err
+	}
+	return p, nil
+}
+
+func (s *MissionService) UpdateProject(p store.Project) error {
+	if _, err := gitx.RevParse(context.Background(), p.RepoPath, p.BaseBranch); err != nil {
+		return err
+	}
+	return s.st.UpdateProject(p)
+}
+
+func (s *MissionService) DeleteProject(id string) error {
+	runs, _ := s.st.ActiveRuns()
+	for _, r := range runs {
+		if r.ProjectID == id {
+			return errors.New("el proyecto tiene ejecuciones en curso")
+		}
+	}
+	return s.st.DeleteProject(id)
+}
+
+// ---------- tareas ----------
+
+func (s *MissionService) ListTasks(projectID string) ([]store.Task, error) { return s.st.ListTasks(projectID) }
+
+func (s *MissionService) CreateTask(projectID, title, goal, acceptance string) (store.Task, error) {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return store.Task{}, errors.New("la tarea necesita un título")
+	}
+	t := store.Task{ProjectID: projectID, Title: title, Goal: strings.TrimSpace(goal), Acceptance: strings.TrimSpace(acceptance)}
+	return t, s.st.CreateTask(&t)
+}
+
+func (s *MissionService) UpdateTask(id, title, goal, acceptance string) error {
+	if strings.TrimSpace(title) == "" {
+		return errors.New("la tarea necesita un título")
+	}
+	return s.st.UpdateTaskText(id, strings.TrimSpace(title), strings.TrimSpace(goal), strings.TrimSpace(acceptance))
+}
+
+func (s *MissionService) DeleteTask(id string) error {
+	t, err := s.st.GetTask(id)
+	if err != nil {
+		return err
+	}
+	if t.Status == store.TaskRunning || t.Status == store.TaskReview {
+		return errors.New("cancela o descarta la ejecución antes de borrar la tarea")
+	}
+	return s.st.DeleteTask(id)
+}
+
+// ---------- ejecuciones ----------
+
+func (s *MissionService) StartTask(taskID string) (store.Run, error) { return s.run.StartTask(taskID) }
+func (s *MissionService) ListRuns(taskID string) ([]store.Run, error) { return s.st.ListRuns(taskID) }
+func (s *MissionService) ListEvents(runID string) ([]store.Event, error) {
+	return s.st.ListEvents(runID)
+}
+func (s *MissionService) CancelRun(runID string) error  { return s.run.Cancel(runID) }
+func (s *MissionService) ApproveRun(runID string) error { return s.run.Approve(runID) }
+func (s *MissionService) DiscardRun(runID string) error { return s.run.Discard(runID) }
+func (s *MissionService) ReturnRun(runID, feedback string) (store.Run, error) {
+	return s.run.ReturnRun(runID, feedback)
+}
+func (s *MissionService) GetDiff(runID string) (string, error) { return s.run.Diff(runID) }
+
+// dataDir es la carpeta local de datos (%APPDATA%\MissionControl en Windows).
+func dataDir() string {
+	if d := os.Getenv("MISSIONCONTROL_DATA"); d != "" {
+		return d
+	}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		base = "."
+	}
+	return filepath.Join(base, "MissionControl")
+}

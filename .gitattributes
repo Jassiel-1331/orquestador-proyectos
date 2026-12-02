@@ -1,0 +1,9 @@
+* text=auto
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.car binary
+*.ttf binary
+*.jar binary
+*.syso binary
