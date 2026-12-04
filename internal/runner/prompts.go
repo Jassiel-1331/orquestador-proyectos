@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"path/filepath"
 	"strings"
 
 	"missioncontrol/internal/store"
@@ -14,6 +15,35 @@ func taskBlock(t store.Task) string {
 	}
 	if s := strings.TrimSpace(t.Acceptance); s != "" {
 		b.WriteString("\n## Criterios de aceptación\n" + s + "\n")
+	}
+	if s := strings.TrimSpace(t.Reference); s != "" {
+		b.WriteString("\n## Documento de referencia\n" + s + "\n" +
+			"Es la fuente de verdad de los requisitos. Léelo (herramienta Read) cuando necesites detalle " +
+			"y comprueba que el trabajo sea coherente con él. No lo modifiques.\n")
+	}
+	return b.String()
+}
+
+// refDirs devuelve la carpeta del documento de referencia para que el agente pueda leerlo.
+func refDirs(t store.Task) []string {
+	if strings.TrimSpace(t.Reference) == "" {
+		return nil
+	}
+	return []string{filepath.Dir(t.Reference)}
+}
+
+func draftPrompt(doc, hint string) string {
+	var b strings.Builder
+	b.WriteString("Eres el analista de un equipo de desarrollo. Lee el documento " + doc + " con la herramienta Read " +
+		"y explora este repositorio en solo lectura (no modifiques nada) para entender su estado actual.\n\n")
+	b.WriteString("Convierte el documento en tareas concretas para el equipo:\n")
+	b.WriteString("- Cada tarea debe poder resolverse en un solo cambio revisable (si el documento pide mucho, divídelo; máximo 8 tareas).\n")
+	b.WriteString("- Omite lo que el repositorio ya cumple y menciónalo en 'observaciones'.\n")
+	b.WriteString("- 'objetivo' explica qué lograr y el contexto necesario del documento, para que alguien que no lo leyó pueda trabajar.\n")
+	b.WriteString("- 'criterios' es una lista en Markdown ('- ...') de condiciones verificables.\n")
+	b.WriteString("- Escribe en español, salvo nombres propios, código o rutas.\n")
+	if s := strings.TrimSpace(hint); s != "" {
+		b.WriteString("\nIndicaciones de la persona:\n" + s + "\n")
 	}
 	return b.String()
 }

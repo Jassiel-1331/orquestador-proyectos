@@ -25,9 +25,35 @@ func TopLevel(ctx context.Context, dir string) (string, error) {
 	return out, nil
 }
 
-// CurrentBranch devuelve la rama activa del repositorio.
+// CurrentBranch devuelve la rama activa del repositorio (p. ej. "main" o "master").
+// Funciona también en repos sin commits. Falla si HEAD está desacoplado: en ese caso
+// no hay ninguna rama activa, y "HEAD" no es un nombre de rama válido para fusionar.
 func CurrentBranch(ctx context.Context, repo string) (string, error) {
-	return run(ctx, repo, "rev-parse", "--abbrev-ref", "HEAD")
+	out, err := run(ctx, repo, "symbolic-ref", "--quiet", "--short", "HEAD")
+	if err != nil || out == "" {
+		return "", fmt.Errorf("el repositorio no está en ninguna rama (HEAD desacoplado)")
+	}
+	return out, nil
+}
+
+// BranchExists indica si existe una rama local con ese nombre (y con al menos un commit).
+func BranchExists(ctx context.Context, repo, name string) bool {
+	if name == "" || name == "HEAD" {
+		return false
+	}
+	_, err := run(ctx, repo, "show-ref", "--verify", "--quiet", "refs/heads/"+name)
+	return err == nil
+}
+
+// ValidateBaseBranch comprueba que base sea una rama local real con commits.
+func ValidateBaseBranch(ctx context.Context, repo, base string) error {
+	if base == "" || base == "HEAD" {
+		return fmt.Errorf("la rama base debe ser una rama (p. ej. main o master), no %q", base)
+	}
+	if !BranchExists(ctx, repo, base) {
+		return fmt.Errorf("la rama %q no existe en el repositorio o aún no tiene commits", base)
+	}
+	return nil
 }
 
 // RevParse resuelve una referencia a su commit.
@@ -109,9 +135,12 @@ func CommitAll(ctx context.Context, wt, message string) error {
 // Exige que el repositorio tenga la rama base activa y sin cambios pendientes,
 // para no mezclar el trabajo del agente con trabajo manual sin confirmar.
 func Merge(ctx context.Context, repo, base, branch, message string) error {
+	if base == "" || base == "HEAD" {
+		return fmt.Errorf("la rama base del proyecto no es válida (%q); corrígela en Ajustes", base)
+	}
 	cur, err := CurrentBranch(ctx, repo)
 	if err != nil {
-		return err
+		return fmt.Errorf("el repositorio no está en ninguna rama; haz checkout de %q para fusionar", base)
 	}
 	if cur != base {
 		return fmt.Errorf("el repositorio está en la rama %q; cámbialo a %q para fusionar", cur, base)

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -109,10 +110,10 @@ func (s *MissionService) CreateProject(name, path, baseBranch, testCommand strin
 	if p.Name == "" {
 		p.Name = info.Name
 	}
-	if p.BaseBranch == "" {
+	if p.BaseBranch == "" || p.BaseBranch == "HEAD" {
 		p.BaseBranch = info.Branch
 	}
-	if _, err := gitx.RevParse(context.Background(), p.RepoPath, p.BaseBranch); err != nil {
+	if err := gitx.ValidateBaseBranch(context.Background(), p.RepoPath, p.BaseBranch); err != nil {
 		return store.Project{}, err
 	}
 	if err := s.st.CreateProject(&p); err != nil {
@@ -145,7 +146,7 @@ func (s *MissionService) UpdateProject(p store.Project) error {
 	if p.MaxFixes > 5 {
 		p.MaxFixes = 5
 	}
-	if _, err := gitx.RevParse(context.Background(), p.RepoPath, p.BaseBranch); err != nil {
+	if err := gitx.ValidateBaseBranch(context.Background(), p.RepoPath, p.BaseBranch); err != nil {
 		return err
 	}
 	return s.st.UpdateProject(p)
@@ -163,22 +164,57 @@ func (s *MissionService) DeleteProject(id string) error {
 
 // ---------- tareas ----------
 
-func (s *MissionService) ListTasks(projectID string) ([]store.Task, error) { return s.st.ListTasks(projectID) }
+func (s *MissionService) ListTasks(projectID string) ([]store.Task, error) {
+	return s.st.ListTasks(projectID)
+}
 
-func (s *MissionService) CreateTask(projectID, title, goal, acceptance string) (store.Task, error) {
+// CreateTask crea una tarea. reference es la ruta opcional de un documento que el
+// equipo usará como fuente de verdad (PDF, TXT, Markdown o imagen).
+func (s *MissionService) CreateTask(projectID, title, goal, acceptance, reference string) (store.Task, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
 		return store.Task{}, errors.New("la tarea necesita un título")
 	}
-	t := store.Task{ProjectID: projectID, Title: title, Goal: strings.TrimSpace(goal), Acceptance: strings.TrimSpace(acceptance)}
+	ref, err := cleanRef(reference)
+	if err != nil {
+		return store.Task{}, err
+	}
+	t := store.Task{ProjectID: projectID, Title: title, Goal: strings.TrimSpace(goal), Acceptance: strings.TrimSpace(acceptance), Reference: ref}
 	return t, s.st.CreateTask(&t)
 }
 
-func (s *MissionService) UpdateTask(id, title, goal, acceptance string) error {
+func (s *MissionService) UpdateTask(id, title, goal, acceptance, reference string) error {
 	if strings.TrimSpace(title) == "" {
 		return errors.New("la tarea necesita un título")
 	}
-	return s.st.UpdateTaskText(id, strings.TrimSpace(title), strings.TrimSpace(goal), strings.TrimSpace(acceptance))
+	ref, err := cleanRef(reference)
+	if err != nil {
+		return err
+	}
+	return s.st.UpdateTaskText(id, strings.TrimSpace(title), strings.TrimSpace(goal), strings.TrimSpace(acceptance), ref)
+}
+
+func cleanRef(p string) (string, error) {
+	if strings.TrimSpace(p) == "" {
+		return "", nil
+	}
+	return runner.ValidateDoc(p)
+}
+
+// PickDocument abre el selector de archivos para elegir un documento de requisitos.
+func (s *MissionService) PickDocument() (string, error) {
+	return application.Get().Dialog.OpenFile().
+		SetTitle("Elige un documento (PDF, TXT, Markdown o imagen)").
+		CanChooseFiles(true).CanChooseDirectories(false).
+		AddFilter("Documentos", "*.pdf;*.txt;*.md;*.markdown;*.png;*.jpg;*.jpeg").
+		AddFilter("Todos los archivos", "*.*").
+		PromptForSingleSelection()
+}
+
+// DraftTasksFromDocument lee el documento junto con el repositorio y propone tareas.
+// No crea nada: la interfaz muestra las propuestas para que la persona elija.
+func (s *MissionService) DraftTasksFromDocument(projectID, path, hint string) (runner.DraftResult, error) {
+	return s.run.DraftFromDocument(projectID, path, hint)
 }
 
 func (s *MissionService) DeleteTask(id string) error {
@@ -194,7 +230,7 @@ func (s *MissionService) DeleteTask(id string) error {
 
 // ---------- ejecuciones ----------
 
-func (s *MissionService) StartTask(taskID string) (store.Run, error) { return s.run.StartTask(taskID) }
+func (s *MissionService) StartTask(taskID string) (store.Run, error)  { return s.run.StartTask(taskID) }
 func (s *MissionService) ListRuns(taskID string) ([]store.Run, error) { return s.st.ListRuns(taskID) }
 func (s *MissionService) ListEvents(runID string) ([]store.Event, error) {
 	ev, err := s.st.ListEvents(runID)
@@ -230,4 +266,29 @@ func dataDir() string {
 		base = "."
 	}
 	return filepath.Join(base, "MissionControl")
+}
+
+// repairBaseBranches corrige proyectos registrados con "HEAD" (o vacío) como rama base,
+// un error de versiones anteriores: se sustituye por la rama activa real del repositorio.
+func repairBaseBranches(st *store.Store) {
+	ps, err := st.ListProjects()
+	if err != nil {
+		return
+	}
+	ctx := context.Background()
+	for _, ps := range ps {
+		p := ps.Project
+		if p.BaseBranch != "" && p.BaseBranch != "HEAD" {
+			continue
+		}
+		cur, err := gitx.CurrentBranch(ctx, p.RepoPath)
+		if err != nil || !gitx.BranchExists(ctx, p.RepoPath, cur) {
+			log.Printf("proyecto %q: rama base %q sin corregir (%v)", p.Name, p.BaseBranch, err)
+			continue
+		}
+		p.BaseBranch = cur
+		if err := st.UpdateProject(p); err == nil {
+			log.Printf("proyecto %q: rama base corregida a %q", p.Name, cur)
+		}
+	}
 }

@@ -159,6 +159,9 @@
           </span>
         </div>
         {#if task.goal}<p class="goal ellipsis" title={task.goal}>{task.goal}</p>{/if}
+        {#if task.reference}
+          <span class="ref" title={task.reference}><Icon name="file" size={12} /> {task.reference.split(/[\\/]/).pop()}<span class="muted"> · referencia del equipo</span></span>
+        {/if}
       </div>
       <div class="actions">
         {#if runs.length > 1}
@@ -241,6 +244,7 @@
   .title { flex: 1; min-width: 0; display: grid; gap: 3px; }
   .title h1 { font-size: 20px; }
   .goal { color: var(--text-2); font-size: 12.5px; max-width: 760px; }
+  .ref { display: inline-flex; align-items: center; gap: 5px; justify-self: start; font-size: 11.5px; color: var(--text-2); background: var(--surface-3); border-radius: 999px; padding: 2px 9px; margin-top: 2px; }
   .actions { display: flex; gap: 8px; align-items: center; }
   .actions select { width: auto; height: 32px; padding: 0 8px; }
 

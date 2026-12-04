@@ -194,7 +194,7 @@ function mkProject(name: string, opts: Partial<Project>): Project {
   return p;
 }
 function mkTask(p: Project, title: string, goal: string, status = "pendiente"): Task {
-  const t = { id: id(), projectId: p.id, title, goal, acceptance: "- Funciona en ambos temas\n- Las pruebas pasan", status, createdAt: now(), updatedAt: now() } as Task;
+  const t = { id: id(), projectId: p.id, title, goal, acceptance: "- Funciona en ambos temas\n- Las pruebas pasan", reference: "", status, createdAt: now(), updatedAt: now() } as Task;
   tasks.push(t);
   return t;
 }
@@ -296,15 +296,33 @@ export const service = {
     return later(undefined);
   },
   ListTasks: (pid: string) => later(tasks.filter((t) => t.projectId === pid).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))),
-  CreateTask: (pid: string, title: string, goal: string, acceptance: string) => {
+  CreateTask: (pid: string, title: string, goal: string, acceptance: string, reference: string) => {
     const t = mkTask(projects.find((p) => p.id === pid)!, title, goal);
     t.acceptance = acceptance;
+    t.reference = reference;
     return later(t);
   },
-  UpdateTask: (tid: string, title: string, goal: string, acceptance: string) => {
-    Object.assign(tasks.find((t) => t.id === tid)!, { title, goal, acceptance });
+  UpdateTask: (tid: string, title: string, goal: string, acceptance: string, reference: string) => {
+    Object.assign(tasks.find((t) => t.id === tid)!, { title, goal, acceptance, reference });
     return later(undefined);
   },
+  PickDocument: () => later("C:\\Users\\demo\\Documentos\\Requisitos cartelera.pdf"),
+  DraftTasksFromDocument: (_pid: string, _path: string, _hint: string) =>
+    new Promise((r) =>
+      setTimeout(
+        () =>
+          r({
+            tasks: [
+              { title: "Cartelera con las películas de la semana", goal: "El documento pide una cartelera con título, póster y horarios de cada película. Hoy index.html solo tiene el encabezado.", acceptance: "- Se muestran al menos 3 películas\n- Cada una con título, póster y horarios\n- Se ve bien en móvil" },
+              { title: "Pie de página con dirección y horarios del cine", goal: "Añadir un <footer> con la dirección y el horario de taquilla indicados en la sección 4 del documento.", acceptance: "- El pie aparece en todas las páginas\n- Incluye dirección y horario" },
+              { title: "Página de detalle de película", goal: "Al pulsar una película se abre su ficha con sinopsis, duración y clasificación (sección 3).", acceptance: "- Cada película enlaza a su ficha\n- La ficha muestra sinopsis, duración y clasificación" },
+            ],
+            notes: "El repositorio ya tiene el encabezado y los estilos base, así que no hace falta una tarea para eso. El documento no indica de dónde salen los datos de las películas: se proponen datos de ejemplo en un JSON local.",
+            costUsd: 0.011,
+          }),
+        2600
+      )
+    ),
   DeleteTask: (tid: string) => {
     tasks.splice(tasks.findIndex((t) => t.id === tid), 1);
     return later(undefined);

@@ -30,6 +30,7 @@ func main() {
 	if err := rn.Recover(); err != nil {
 		log.Printf("recuperación: %v", err)
 	}
+	repairBaseBranches(st)
 
 	app := application.New(application.Options{
 		Name:        "Mission Control",

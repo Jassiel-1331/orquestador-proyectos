@@ -13,6 +13,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as runner$0 from "./internal/runner/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as store$0 from "./internal/store/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -31,8 +34,12 @@ export function CreateProject(name: string, path: string, baseBranch: string, te
     return $Call.ByID(3091015336, name, path, baseBranch, testCommand);
 }
 
-export function CreateTask(projectID: string, title: string, goal: string, acceptance: string): $CancellablePromise<store$0.Task> {
-    return $Call.ByID(2486858666, projectID, title, goal, acceptance);
+/**
+ * CreateTask crea una tarea. reference es la ruta opcional de un documento que el
+ * equipo usará como fuente de verdad (PDF, TXT, Markdown o imagen).
+ */
+export function CreateTask(projectID: string, title: string, goal: string, acceptance: string, reference: string): $CancellablePromise<store$0.Task> {
+    return $Call.ByID(2486858666, projectID, title, goal, acceptance, reference);
 }
 
 export function DeleteProject(id: string): $CancellablePromise<void> {
@@ -45,6 +52,14 @@ export function DeleteTask(id: string): $CancellablePromise<void> {
 
 export function DiscardRun(runID: string): $CancellablePromise<void> {
     return $Call.ByID(4117300336, runID);
+}
+
+/**
+ * DraftTasksFromDocument lee el documento junto con el repositorio y propone tareas.
+ * No crea nada: la interfaz muestra las propuestas para que la persona elija.
+ */
+export function DraftTasksFromDocument(projectID: string, path: string, hint: string): $CancellablePromise<runner$0.DraftResult> {
+    return $Call.ByID(3548452321, projectID, path, hint);
 }
 
 export function GetDiff(runID: string): $CancellablePromise<string> {
@@ -86,6 +101,13 @@ export function ListTasks(projectID: string): $CancellablePromise<store$0.Task[]
 }
 
 /**
+ * PickDocument abre el selector de archivos para elegir un documento de requisitos.
+ */
+export function PickDocument(): $CancellablePromise<string> {
+    return $Call.ByID(2442582819);
+}
+
+/**
  * PickFolder abre el selector de carpetas del sistema.
  */
 export function PickFolder(): $CancellablePromise<string> {
@@ -112,6 +134,6 @@ export function UpdateProject(p: store$0.Project): $CancellablePromise<void> {
     return $Call.ByID(1659825307, p);
 }
 
-export function UpdateTask(id: string, title: string, goal: string, acceptance: string): $CancellablePromise<void> {
-    return $Call.ByID(2484748839, id, title, goal, acceptance);
+export function UpdateTask(id: string, title: string, goal: string, acceptance: string, reference: string): $CancellablePromise<void> {
+    return $Call.ByID(2484748839, id, title, goal, acceptance, reference);
 }

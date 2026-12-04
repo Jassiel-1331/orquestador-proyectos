@@ -25,6 +25,10 @@ Planificador → Programador → Pruebas → Revisor → Tú
   devuelto se sacude · completado se asienta. Cada fase tiene además etiqueta y color.
 - **Inspector**: resumen de lo que entregó cada agente (plan, archivos, pruebas, veredicto),
   actividad paso a paso y diff. Ahí está tu decisión final.
+- **Tareas desde documentos**: al crear una tarea puedes cargar un PDF, TXT, Markdown o imagen.
+  Claude lo lee junto con el repositorio (solo lectura) y propone una o varias tareas con objetivo
+  y criterios; el documento queda como referencia que el equipo consulta (`--add-dir`).
+  Los archivos de Word hay que guardarlos antes como PDF.
 - **Modo sencillo**: lenguaje llano, sin detalles técnicos (costos, herramientas, ramas).
 - **Tema claro/oscuro** y `prefers-reduced-motion`. Fuentes incluidas (sin red).
 

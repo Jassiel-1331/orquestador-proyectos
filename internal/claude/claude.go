@@ -15,9 +15,10 @@ import (
 type Options struct {
 	ResumeSession string // si no está vacío, continúa esa sesión (--resume)
 	MaxTurns      int
-	Model         string // vacío = modelo por defecto del CLI
-	ReadOnly      bool   // sin edición de archivos (planificador y revisor)
-	JSONSchema    string // si se indica, la respuesta final llega como salida estructurada
+	Model         string   // vacío = modelo por defecto del CLI
+	ReadOnly      bool     // sin edición de archivos (planificador y revisor)
+	JSONSchema    string   // si se indica, la respuesta final llega como salida estructurada
+	AddDirs       []string // carpetas extra que el agente puede leer (p. ej. la del documento de referencia)
 }
 
 // ReadOnlyTools son las herramientas que se le quitan a un agente de solo lectura.
@@ -35,6 +36,11 @@ func Args(o Options) []string {
 	}
 	if o.JSONSchema != "" {
 		args = append(args, "--json-schema", o.JSONSchema)
+	}
+	for _, d := range o.AddDirs {
+		if d != "" {
+			args = append(args, "--add-dir", d)
+		}
 	}
 	if o.MaxTurns > 0 {
 		args = append(args, "--max-turns", fmt.Sprint(o.MaxTurns))

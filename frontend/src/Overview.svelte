@@ -78,7 +78,7 @@
 </div>
 
 <style>
-  .overview { padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 18px; max-width: 1200px; }
+  .overview { min-height: 100%; padding: 26px 36px 36px; display: flex; flex-direction: column; gap: 18px; max-width: 1560px; margin: 0 auto; }
   header { display: flex; align-items: flex-end; justify-content: space-between; }
   header h1 { font-size: 26px; }
 
@@ -87,7 +87,7 @@
   .stat span { display: grid; font-size: 12px; color: var(--text-3); line-height: 1.2; }
   .stat strong { font-family: var(--font-head); font-size: 22px; color: var(--text); }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
   .proj { display: grid; gap: 12px; padding: 16px; text-align: left; font: inherit; color: inherit; cursor: pointer; animation: mc-enter .4s var(--ease-out) both; transition: transform .15s, box-shadow .15s, border-color .15s; }
   .proj:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--line-2); }
   .proj .grow { display: grid; }
@@ -97,6 +97,6 @@
   .counts .hot, .counts .hot strong { color: var(--pc); }
   .last { font-size: 12px; color: var(--text-2); }
 
-  .hero { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 48px 24px; }
+  .hero { flex: 1; min-height: 380px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 48px 24px; }
   .hero p { max-width: 520px; }
 </style>

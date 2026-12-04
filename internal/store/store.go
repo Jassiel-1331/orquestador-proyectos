@@ -82,6 +82,7 @@ type Task struct {
 	Title      string `json:"title"`
 	Goal       string `json:"goal"`
 	Acceptance string `json:"acceptance"`
+	Reference  string `json:"reference"` // documento de referencia (ruta absoluta) o vacío
 	Status     string `json:"status"`
 	CreatedAt  string `json:"createdAt"`
 	UpdatedAt  string `json:"updatedAt"`
@@ -196,6 +197,7 @@ CREATE INDEX IF NOT EXISTS idx_steps_run ON steps(run_id, seq);
 		{"projects", "max_fixes", "INTEGER NOT NULL DEFAULT 2"},
 		{"projects", "model", "TEXT NOT NULL DEFAULT ''"},
 		{"events", "step_id", "TEXT NOT NULL DEFAULT ''"},
+		{"tasks", "reference", "TEXT NOT NULL DEFAULT ''"},
 	}
 	for _, a := range adds {
 		if err := s.addColumn(a.table, a.col, a.def); err != nil {
@@ -319,13 +321,13 @@ func (s *Store) CreateTask(t *Task) error {
 	t.ID, t.Status = NewID(), TaskPending
 	t.CreatedAt = Now()
 	t.UpdatedAt = t.CreatedAt
-	_, err := s.db.Exec(`INSERT INTO tasks(id,project_id,title,goal,acceptance,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)`,
-		t.ID, t.ProjectID, t.Title, t.Goal, t.Acceptance, t.Status, t.CreatedAt, t.UpdatedAt)
+	_, err := s.db.Exec(`INSERT INTO tasks(id,project_id,title,goal,acceptance,reference,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+		t.ID, t.ProjectID, t.Title, t.Goal, t.Acceptance, t.Reference, t.Status, t.CreatedAt, t.UpdatedAt)
 	return err
 }
 
-func (s *Store) UpdateTaskText(id, title, goal, acceptance string) error {
-	_, err := s.db.Exec(`UPDATE tasks SET title=?, goal=?, acceptance=?, updated_at=? WHERE id=?`, title, goal, acceptance, Now(), id)
+func (s *Store) UpdateTaskText(id, title, goal, acceptance, reference string) error {
+	_, err := s.db.Exec(`UPDATE tasks SET title=?, goal=?, acceptance=?, reference=?, updated_at=? WHERE id=?`, title, goal, acceptance, reference, Now(), id)
 	return err
 }
 
@@ -349,11 +351,11 @@ func (s *Store) DeleteTask(id string) error {
 	return tx.Commit()
 }
 
-const taskCols = `id,project_id,title,goal,acceptance,status,created_at,updated_at`
+const taskCols = `id,project_id,title,goal,acceptance,reference,status,created_at,updated_at`
 
 func scanTask(r interface{ Scan(...any) error }) (Task, error) {
 	var t Task
-	err := r.Scan(&t.ID, &t.ProjectID, &t.Title, &t.Goal, &t.Acceptance, &t.Status, &t.CreatedAt, &t.UpdatedAt)
+	err := r.Scan(&t.ID, &t.ProjectID, &t.Title, &t.Goal, &t.Acceptance, &t.Reference, &t.Status, &t.CreatedAt, &t.UpdatedAt)
 	return t, err
 }
 

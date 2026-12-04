@@ -77,18 +77,18 @@ func New(st *store.Store, emit Emitter, dataDir string, cfg Config) *Runner {
 
 // Detail es lo que cada paso guarda además de sus eventos.
 type Detail struct {
-	Reason   string     `json:"reason,omitempty"`   // por qué empezó este paso (motivo de la corrección)
-	From     string     `json:"from,omitempty"`     // rol que devolvió el trabajo
-	Result   string     `json:"result,omitempty"`   // respuesta final del agente
-	Plan     *Plan      `json:"plan,omitempty"`     // salida del planificador
-	Review   *Review    `json:"review,omitempty"`   // veredicto del revisor
-	Command  string     `json:"command,omitempty"`  // comando de pruebas
-	ExitCode *int       `json:"exitCode,omitempty"` // código de salida de las pruebas
-	Output   string     `json:"output,omitempty"`   // cola de la salida de las pruebas
-	Files    []string   `json:"files,omitempty"`    // archivos cambiados respecto a la base
-	DiffStat string     `json:"diffStat,omitempty"`
-	Error    string     `json:"error,omitempty"`
-	Note     string     `json:"note,omitempty"`
+	Reason   string   `json:"reason,omitempty"`   // por qué empezó este paso (motivo de la corrección)
+	From     string   `json:"from,omitempty"`     // rol que devolvió el trabajo
+	Result   string   `json:"result,omitempty"`   // respuesta final del agente
+	Plan     *Plan    `json:"plan,omitempty"`     // salida del planificador
+	Review   *Review  `json:"review,omitempty"`   // veredicto del revisor
+	Command  string   `json:"command,omitempty"`  // comando de pruebas
+	ExitCode *int     `json:"exitCode,omitempty"` // código de salida de las pruebas
+	Output   string   `json:"output,omitempty"`   // cola de la salida de las pruebas
+	Files    []string `json:"files,omitempty"`    // archivos cambiados respecto a la base
+	DiffStat string   `json:"diffStat,omitempty"`
+	Error    string   `json:"error,omitempty"`
+	Note     string   `json:"note,omitempty"`
 }
 
 type Plan struct {
@@ -498,7 +498,7 @@ func (r *Runner) pipeline(run store.Run, proj store.Project, task store.Task, j 
 func (r *Runner) planStep(ctx context.Context, a *active, run *store.Run, task store.Task, model string) *Plan {
 	s := r.newStep(run, store.RolePlan, "Plan", 1, Detail{})
 	r.event(*run, s.ID, "handoff", "Tarea → planificador", nil)
-	res, err := r.runClaude(ctx, a, run, s, planPrompt(task), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: planSchema})
+	res, err := r.runClaude(ctx, a, run, s, planPrompt(task), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: planSchema, AddDirs: refDirs(task)})
 	r.addCost(run, s, res)
 	if a.wasCanceled() {
 		r.closeStep(*run, s, store.StepCanceled, "Cancelado")
@@ -536,7 +536,7 @@ func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, t
 	} else if reason != "" {
 		prompt += "\n\n## Corrección pedida\n" + reason
 	}
-	res, err := r.runClaude(ctx, a, run, s, prompt, claude.Options{MaxTurns: r.cfg.MaxTurns, Model: model, ResumeSession: resume})
+	res, err := r.runClaude(ctx, a, run, s, prompt, claude.Options{MaxTurns: r.cfg.MaxTurns, Model: model, ResumeSession: resume, AddDirs: refDirs(task)})
 	r.addCost(run, s, res)
 	if res != nil && res.SessionID != "" {
 		run.SessionID = res.SessionID
@@ -612,7 +612,7 @@ func (r *Runner) reviewStep(ctx context.Context, a *active, run *store.Run, task
 	s := r.newStep(run, store.RoleReview, "Revisión", iter, Detail{})
 	r.event(*run, s.ID, "handoff", "Programador → revisor", nil)
 	diff, _ := gitx.Diff(ctx, run.WorktreePath, run.BaseCommit)
-	res, err := r.runClaude(ctx, a, run, s, reviewPrompt(task, run.Feedback, diff), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: reviewSchema})
+	res, err := r.runClaude(ctx, a, run, s, reviewPrompt(task, run.Feedback, diff), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: reviewSchema, AddDirs: refDirs(task)})
 	r.addCost(run, s, res)
 	if a.wasCanceled() {
 		r.closeStep(*run, s, store.StepCanceled, "Cancelado")

@@ -117,6 +117,11 @@ export interface Task {
     "title": string;
     "goal": string;
     "acceptance": string;
+
+    /**
+     * documento de referencia (ruta absoluta) o vacío
+     */
+    "reference": string;
     "status": string;
     "createdAt": string;
     "updatedAt": string;
