@@ -89,7 +89,7 @@
 
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
   .proj { display: grid; gap: 12px; padding: 16px; text-align: left; font: inherit; color: inherit; cursor: pointer; animation: mc-enter .4s var(--ease-out) both; transition: transform .15s, box-shadow .15s, border-color .15s; }
-  .proj:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--pc) 40%, var(--line)); }
+  .proj:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--line-2); }
   .proj .grow { display: grid; }
   .path { font-size: 11px; }
   .counts { display: flex; gap: 12px; font-size: 11.5px; color: var(--text-3); flex-wrap: wrap; }

@@ -124,7 +124,7 @@
     transition: border-color .15s, transform .15s, box-shadow .15s;
     animation: mc-enter .35s var(--ease-out) both;
   }
-  .task:hover { border-color: color-mix(in srgb, var(--pc) 45%, var(--line)); box-shadow: var(--shadow); transform: translateY(-1px); }
+  .task:hover { border-color: var(--line-2); box-shadow: var(--shadow); transform: translateY(-1px); }
   .task .grow { display: grid; gap: 1px; }
   .task strong { font-weight: 600; }
   .task .soft { font-size: 12px; }

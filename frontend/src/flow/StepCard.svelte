@@ -3,6 +3,7 @@
   import { detail, type Step } from "../lib/api";
   import type { StepActivity } from "../lib/activity";
   import Glyph from "../lib/Glyph.svelte";
+  import PhaseDot from "../lib/PhaseDot.svelte";
   import { stepLabel, stepPhase } from "../lib/roles";
 
   let {
@@ -65,7 +66,7 @@
 >
   <div class="top">
     <span class="eyebrow ellipsis">{friendly ? "" : `#${step.seq} · `}{step.title}{step.iteration > 1 ? ` · ${step.iteration}ª` : ""}</span>
-    <span class="pill phase">{stepLabel(step.status, friendly)}</span>
+    <span class="pill phase"><PhaseDot {phase} size={11} />{stepLabel(step.status, friendly)}</span>
   </div>
 
   <p class="line" class:mono={running && !friendly && !!act?.lastTool}>
@@ -87,7 +88,6 @@
       <span class="meta mono">${step.costUsd.toFixed(3)}</span>
     {/if}
   </div>
-  {#if running}<span class="bar"></span>{/if}
 </button>
 
 <style>
@@ -104,7 +104,6 @@
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--line);
-    border-left: 3px solid var(--pc);
     border-radius: var(--r);
     box-shadow: var(--shadow-s);
     cursor: pointer;
@@ -113,10 +112,9 @@
     transition: border-color .2s, box-shadow .2s, transform .15s;
   }
   .card-step:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
-  .card-step.selected { border-color: var(--pc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 22%, transparent), var(--shadow); }
-  .card-step.running { border-color: color-mix(in srgb, var(--pc) 55%, var(--line)); animation: mc-enter .45s var(--ease-out) both, mc-glow 2.2s ease-in-out infinite; }
-  .card-step.returned { animation: mc-enter .45s var(--ease-out) both, mc-shake .4s ease-in-out .45s 2; background: color-mix(in srgb, var(--ph-returned) 4%, var(--surface)); }
-  .card-step.waiting { background: color-mix(in srgb, var(--ph-validating) 6%, var(--surface)); }
+  /* Sin bordes ni fondos de color: la fase la cuentan la figura del carril y el indicador animado. */
+  .card-step.selected { border-color: var(--text-3); box-shadow: 0 0 0 3px var(--surface-4), var(--shadow); }
+  .card-step.returned { animation: mc-enter .45s var(--ease-out) both, mc-shake .4s ease-in-out .45s 2; }
 
   .top { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
   .top .eyebrow { font-size: 10px; }
@@ -160,6 +158,4 @@
   .chip.sub { --pc: var(--ph-analyzing); color: var(--ph-analyzing); background: var(--violet-soft); }
   .meta { font-size: 10px; color: var(--text-3); }
 
-  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--pc), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: bar 1.6s ease-in-out infinite; }
-  @keyframes bar { from { background-position: -100% 0; } to { background-position: 200% 0; } }
 </style>

@@ -62,9 +62,9 @@
 
   async function loadTask() {
     try {
-      const ts = await api.ListTasks(project.id);
+      const ts = (await api.ListTasks(project.id)) ?? [];
       task = ts.find((t) => t.id === taskId) ?? null;
-      runs = await api.ListRuns(taskId);
+      runs = (await api.ListRuns(taskId)) ?? [];
       if (!runId || !runs.some((r) => r.id === runId)) runId = runs[0]?.id ?? null;
     } catch (e) {
       error = errMsg(e);
@@ -79,15 +79,15 @@
     }
     const [s, ev] = await Promise.all([api.ListSteps(id), api.ListEvents(id)]);
     if (id !== runId) return;
-    steps = s;
-    events = ev;
+    steps = s ?? [];
+    events = ev ?? [];
   }
 
   async function refreshSteps() {
     if (!runId) return;
     const id = runId;
     const s = await api.ListSteps(id);
-    if (id === runId) steps = s;
+    if (id === runId) steps = s ?? [];
   }
 
   $effect(() => {

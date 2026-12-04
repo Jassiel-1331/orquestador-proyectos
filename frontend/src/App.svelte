@@ -27,7 +27,7 @@
 
   async function loadProjects() {
     try {
-      projects = await api.ListProjects();
+      projects = (await api.ListProjects()) ?? [];
     } catch (e) {
       error = errMsg(e);
     }
@@ -43,7 +43,7 @@
     const [p, ts] = await Promise.all([api.GetProject(id), api.ListTasks(id)]);
     if (id !== projectId) return;
     project = p;
-    tasks = ts;
+    tasks = ts ?? [];
   }
 
   $effect(() => {
@@ -56,7 +56,7 @@
     api.Status().then((s) => (claude = { found: s.claudeFound, version: s.claudeVersion }));
     return onChanged((c) => {
       loadProjects();
-      if (c.projectId && c.projectId === projectId) api.ListTasks(c.projectId).then((ts) => (tasks = ts));
+      if (c.projectId && c.projectId === projectId) api.ListTasks(c.projectId).then((ts) => (tasks = ts ?? []));
     });
   });
 
@@ -75,7 +75,7 @@
 
   async function taskSaved(id: string, start: boolean) {
     taskForm = null;
-    if (projectId) tasks = await api.ListTasks(projectId);
+    if (projectId) tasks = (await api.ListTasks(projectId)) ?? [];
     if (start) {
       try {
         await api.StartTask(id);
