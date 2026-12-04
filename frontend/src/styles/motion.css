@@ -1,0 +1,54 @@
+/* Gramática de movimiento (biblioteca de animaciones):
+   En cola → respira · Analizando → órbita lenta · Ejecutando → giro rápido y flujo
+   Validando → péndulo · Devuelto → sacudida y pausa · Completado → se asienta (pop) */
+
+@keyframes mc-spin { to { transform: rotate(360deg); } }
+@keyframes mc-spinr { to { transform: rotate(-360deg); } }
+@keyframes mc-breathe { 0%, 100% { opacity: .5; } 50% { opacity: .95; } }
+@keyframes mc-sway { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+@keyframes mc-shake {
+  0%, 100% { transform: translateX(0); }
+  15%, 55% { transform: translateX(-5%); }
+  35%, 75% { transform: translateX(5%); }
+}
+@keyframes mc-pop {
+  0% { transform: scale(.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes mc-pulse { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(2.3); opacity: 0; } }
+@keyframes mc-ripple { 0% { transform: scale(.2); opacity: .7; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes mc-dash { to { stroke-dashoffset: -20; } }
+@keyframes mc-blink { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+@keyframes mc-converge { 0% { transform: translate(var(--dx), var(--dy)); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(0, 0); opacity: 0; } }
+@keyframes mc-slide { to { transform: translateX(-50%); } }
+@keyframes mc-morph {
+  0%, 100% { border-radius: 58% 42% 38% 62% / 52% 38% 62% 48%; }
+  33% { border-radius: 40% 60% 62% 38% / 38% 56% 44% 62%; }
+  66% { border-radius: 62% 38% 46% 54% / 60% 44% 56% 40%; }
+}
+@keyframes mc-enter {
+  0% { transform: translateY(8px) scale(.94); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes mc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mc-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pc) 0%, transparent), var(--shadow); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 16%, transparent), var(--shadow); }
+}
+
+/* Color de fase reutilizable: cualquier elemento con .ph-* expone --pc. */
+.ph-queued { --pc: var(--ph-queued); }
+.ph-analyzing { --pc: var(--ph-analyzing); }
+.ph-executing { --pc: var(--ph-executing); }
+.ph-validating { --pc: var(--ph-validating); }
+.ph-returned { --pc: var(--ph-returned); }
+.ph-done { --pc: var(--ph-done); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+}

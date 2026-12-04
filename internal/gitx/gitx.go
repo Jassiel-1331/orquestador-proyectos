@@ -72,6 +72,18 @@ func DiffStat(ctx context.Context, wt, base string) (string, error) {
 	return run(ctx, wt, "diff", "--cached", "--stat", base)
 }
 
+// ChangedFiles lista los archivos cambiados en el worktree respecto al commit base.
+func ChangedFiles(ctx context.Context, wt, base string) ([]string, error) {
+	if err := stageAll(ctx, wt); err != nil {
+		return nil, err
+	}
+	out, err := run(ctx, wt, "diff", "--cached", "--name-only", base)
+	if err != nil || out == "" {
+		return []string{}, err
+	}
+	return strings.Split(out, "\n"), nil
+}
+
 // Diff devuelve el diff completo del worktree respecto al commit base.
 func Diff(ctx context.Context, wt, base string) (string, error) {
 	if err := stageAll(ctx, wt); err != nil {

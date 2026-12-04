@@ -1,0 +1,119 @@
+/* Tokens de diseño de Mission Control.
+   Paleta cálida del prototipo Stitch (claro) y su contraparte oscura.
+   Los colores de fase vienen de la biblioteca de animaciones: cada fase tiene
+   etiqueta + color + movimiento, nunca solo color. */
+
+:root {
+  --font-head: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Geist Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Cascadia Mono", Consolas, monospace;
+
+  --r-xs: 4px;
+  --r-s: 7px;
+  --r: 10px;
+  --r-l: 14px;
+  --r-xl: 20px;
+
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #fbf9f6;
+  --surface: #ffffff;
+  --surface-2: #f5f3f0;
+  --surface-3: #efeeeb;
+  --surface-4: #e8e5e1;
+  --line: #ebe6e2;
+  --line-2: #dcd5d0;
+
+  --text: #1b1c1a;
+  --text-2: #5b4e4e;
+  --text-3: #8f8381;
+
+  --primary: #95002a;
+  --primary-2: #be123c;
+  --primary-soft: #ffe4e6;
+  --on-primary: #ffffff;
+
+  --accent: #3755c3;
+  --accent-soft: #e3e7ff;
+
+  --ok: #00524b;
+  --ok-soft: #d7f5ee;
+  --warn: #9a4a00;
+  --warn-soft: #ffedd5;
+  --bad: #ba1a1a;
+  --bad-soft: #ffdad6;
+  --violet: #6a4bc4;
+  --violet-soft: #ece6ff;
+
+  --inverse: #30312f;
+  --on-inverse: #f2f0ed;
+
+  --dot: rgba(91, 64, 65, .13);
+  --shadow-s: 0 1px 2px rgba(40, 30, 30, .06);
+  --shadow: 0 1px 2px rgba(40, 30, 30, .05), 0 8px 24px -8px rgba(40, 30, 30, .12);
+  --shadow-l: 0 24px 60px -12px rgba(40, 30, 30, .25);
+  --scrim: rgba(27, 28, 26, .28);
+
+  /* fases */
+  --ph-queued: #76605f;
+  --ph-analyzing: #6a4bc4;
+  --ph-executing: #3755c3;
+  --ph-validating: #9a4a00;
+  --ph-returned: #ba1a1a;
+  --ph-done: #00524b;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #111215;
+  --surface: #1b1d22;
+  --surface-2: #16181d;
+  --surface-3: #22252c;
+  --surface-4: #2b2e37;
+  --line: #2a2d35;
+  --line-2: #3a3d47;
+
+  --text: #f2f0ed;
+  --text-2: #b9b4b2;
+  --text-3: #858089;
+
+  --primary: #fb7185;
+  --primary-2: #fb7185;
+  --primary-soft: #3a1620;
+  --on-primary: #1b0a0e;
+
+  --accent: #7c9bff;
+  --accent-soft: #1e294a;
+
+  --ok: #34d399;
+  --ok-soft: #0d332b;
+  --warn: #fbbf24;
+  --warn-soft: #3b2809;
+  --bad: #ff6b6b;
+  --bad-soft: #3d1414;
+  --violet: #a78bfa;
+  --violet-soft: #2a2145;
+
+  --inverse: #0b0c0e;
+  --on-inverse: #e5e7eb;
+
+  --dot: rgba(255, 255, 255, .06);
+  --shadow-s: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px -10px rgba(0, 0, 0, .6);
+  --shadow-l: 0 30px 70px -14px rgba(0, 0, 0, .7);
+  --scrim: rgba(0, 0, 0, .55);
+
+  --ph-queued: #a8958f;
+  --ph-analyzing: #a78bfa;
+  --ph-executing: #7c9bff;
+  --ph-validating: #f4a94a;
+  --ph-returned: #ff6b6b;
+  --ph-done: #34d399;
+}

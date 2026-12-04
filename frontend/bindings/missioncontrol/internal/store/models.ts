@@ -8,6 +8,7 @@ import * as json$0 from "../../../encoding/json/models.js";
 export interface Event {
     "id": number;
     "runId": string;
+    "stepId": string;
     "taskId": string;
     "type": string;
     "at": string;
@@ -21,6 +22,18 @@ export interface Project {
     "repoPath": string;
     "baseBranch": string;
     "testCommand": string;
+    "usePlanner": boolean;
+    "useReviewer": boolean;
+
+    /**
+     * correcciones automáticas antes de pedir ayuda humana
+     */
+    "maxFixes": number;
+
+    /**
+     * modelo de Claude ("" = el del CLI)
+     */
+    "model": string;
     "createdAt": string;
 }
 
@@ -33,6 +46,18 @@ export interface ProjectSummary {
     "repoPath": string;
     "baseBranch": string;
     "testCommand": string;
+    "usePlanner": boolean;
+    "useReviewer": boolean;
+
+    /**
+     * correcciones automáticas antes de pedir ayuda humana
+     */
+    "maxFixes": number;
+
+    /**
+     * modelo de Claude ("" = el del CLI)
+     */
+    "model": string;
     "createdAt": string;
     "counts": { [_ in string]?: number } | null;
     "lastEvent": Event | null;
@@ -44,16 +69,44 @@ export interface Run {
     "projectId": string;
     "attempt": number;
     "status": string;
+
+    /**
+     * rol activo
+     */
     "stage": string;
     "branch": string;
     "worktreePath": string;
     "baseCommit": string;
+
+    /**
+     * sesión del programador (se reanuda en cada corrección)
+     */
     "sessionId": string;
     "feedback": string;
     "costUsd": number;
     "turns": number;
     "error": string;
     "diffStat": string;
+    "startedAt": string;
+    "finishedAt": string;
+}
+
+/**
+ * Step es una intervención de un rol dentro de una ejecución: una tarjeta del carril.
+ */
+export interface Step {
+    "id": string;
+    "runId": string;
+    "seq": number;
+    "role": string;
+    "iteration": number;
+    "status": string;
+    "title": string;
+    "summary": string;
+    "detail": json$0.RawMessage;
+    "sessionId": string;
+    "costUsd": number;
+    "turns": number;
     "startedAt": string;
     "finishedAt": string;
 }

@@ -102,6 +102,9 @@ func (s *MissionService) CreateProject(name, path, baseBranch, testCommand strin
 		RepoPath:    info.Root,
 		BaseBranch:  strings.TrimSpace(baseBranch),
 		TestCommand: strings.TrimSpace(testCommand),
+		UsePlanner:  true,
+		UseReviewer: true,
+		MaxFixes:    2,
 	}
 	if p.Name == "" {
 		p.Name = info.Name
@@ -121,7 +124,27 @@ func (s *MissionService) CreateProject(name, path, baseBranch, testCommand strin
 	return p, nil
 }
 
+// UpdateProject guarda nombre, rama, pruebas y la configuración del equipo.
+// La ruta del repositorio no cambia después de registrarlo.
 func (s *MissionService) UpdateProject(p store.Project) error {
+	cur, err := s.st.GetProject(p.ID)
+	if err != nil {
+		return err
+	}
+	p.RepoPath = cur.RepoPath
+	p.Name = strings.TrimSpace(p.Name)
+	if p.Name == "" {
+		p.Name = cur.Name
+	}
+	p.BaseBranch = strings.TrimSpace(p.BaseBranch)
+	p.TestCommand = strings.TrimSpace(p.TestCommand)
+	p.Model = strings.TrimSpace(p.Model)
+	if p.MaxFixes < 0 {
+		p.MaxFixes = 0
+	}
+	if p.MaxFixes > 5 {
+		p.MaxFixes = 5
+	}
 	if _, err := gitx.RevParse(context.Background(), p.RepoPath, p.BaseBranch); err != nil {
 		return err
 	}
@@ -174,7 +197,20 @@ func (s *MissionService) DeleteTask(id string) error {
 func (s *MissionService) StartTask(taskID string) (store.Run, error) { return s.run.StartTask(taskID) }
 func (s *MissionService) ListRuns(taskID string) ([]store.Run, error) { return s.st.ListRuns(taskID) }
 func (s *MissionService) ListEvents(runID string) ([]store.Event, error) {
-	return s.st.ListEvents(runID)
+	ev, err := s.st.ListEvents(runID)
+	if ev == nil {
+		ev = []store.Event{}
+	}
+	return ev, err
+}
+
+// ListSteps devuelve los pasos del equipo (planificar, programar, probar, revisar, decidir).
+func (s *MissionService) ListSteps(runID string) ([]store.Step, error) {
+	st, err := s.st.ListSteps(runID)
+	if st == nil {
+		st = []store.Step{}
+	}
+	return st, err
 }
 func (s *MissionService) CancelRun(runID string) error  { return s.run.Cancel(runID) }
 func (s *MissionService) ApproveRun(runID string) error { return s.run.Approve(runID) }

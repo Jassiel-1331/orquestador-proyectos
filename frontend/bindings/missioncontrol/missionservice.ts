@@ -74,6 +74,13 @@ export function ListRuns(taskID: string): $CancellablePromise<store$0.Run[] | nu
     return $Call.ByID(1628199301, taskID);
 }
 
+/**
+ * ListSteps devuelve los pasos del equipo (planificar, programar, probar, revisar, decidir).
+ */
+export function ListSteps(runID: string): $CancellablePromise<store$0.Step[] | null> {
+    return $Call.ByID(150794182, runID);
+}
+
 export function ListTasks(projectID: string): $CancellablePromise<store$0.Task[] | null> {
     return $Call.ByID(1512298931, projectID);
 }
@@ -97,6 +104,10 @@ export function Status(): $CancellablePromise<$models.SystemStatus> {
     return $Call.ByID(2111801725);
 }
 
+/**
+ * UpdateProject guarda nombre, rama, pruebas y la configuración del equipo.
+ * La ruta del repositorio no cambia después de registrarlo.
+ */
 export function UpdateProject(p: store$0.Project): $CancellablePromise<void> {
     return $Call.ByID(1659825307, p);
 }

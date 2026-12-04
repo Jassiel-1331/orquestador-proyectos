@@ -1,14 +1,19 @@
-// Package runner es el supervisor de ejecuciones.
+// Package runner es el supervisor de ejecuciones: coordina al equipo de agentes.
 //
-// Por cada tarea crea un git worktree aislado, lanza el agente (Claude Code),
-// convierte su salida en eventos persistidos y, al terminar, corre las pruebas
-// del proyecto. El usuario solo interviene al final: aprobar, devolver con
-// comentarios o descartar.
+// Cada tarea recorre un flujo con roles reales:
+//
+//	planificador → programador → pruebas → revisor → humano
+//
+// El programador trabaja en un git worktree aislado. Si las pruebas fallan o el
+// revisor pide cambios, el trabajo vuelve al programador (misma sesión) con el
+// motivo, hasta un máximo de correcciones automáticas. Cada intervención queda
+// como un paso persistido y cada acción de los agentes como un evento.
 package runner
 
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -27,9 +32,9 @@ import (
 // Config con los límites de consumo y concurrencia.
 type Config struct {
 	MaxConcurrent int           // ejecuciones simultáneas permitidas
-	MaxTurns      int           // tope de turnos del agente por ejecución
+	MaxTurns      int           // tope de turnos del programador por paso
 	TestTimeout   time.Duration // tiempo máximo del comando de pruebas
-	Model         string        // modelo de Claude ("" = el del CLI)
+	Model         string        // modelo de Claude por defecto ("" = el del CLI)
 }
 
 // Emitter publica cambios hacia la interfaz.
@@ -68,6 +73,76 @@ func New(st *store.Store, emit Emitter, dataDir string, cfg Config) *Runner {
 	return &Runner{st: st, emit: emit, cfg: cfg, wtRoot: filepath.Join(dataDir, "wt"), running: map[string]*active{}}
 }
 
+// ---------- detalle de los pasos ----------
+
+// Detail es lo que cada paso guarda además de sus eventos.
+type Detail struct {
+	Reason   string     `json:"reason,omitempty"`   // por qué empezó este paso (motivo de la corrección)
+	From     string     `json:"from,omitempty"`     // rol que devolvió el trabajo
+	Result   string     `json:"result,omitempty"`   // respuesta final del agente
+	Plan     *Plan      `json:"plan,omitempty"`     // salida del planificador
+	Review   *Review    `json:"review,omitempty"`   // veredicto del revisor
+	Command  string     `json:"command,omitempty"`  // comando de pruebas
+	ExitCode *int       `json:"exitCode,omitempty"` // código de salida de las pruebas
+	Output   string     `json:"output,omitempty"`   // cola de la salida de las pruebas
+	Files    []string   `json:"files,omitempty"`    // archivos cambiados respecto a la base
+	DiffStat string     `json:"diffStat,omitempty"`
+	Error    string     `json:"error,omitempty"`
+	Note     string     `json:"note,omitempty"`
+}
+
+type Plan struct {
+	Resumen  string   `json:"resumen"`
+	Pasos    []string `json:"pasos"`
+	Archivos []string `json:"archivos"`
+	Riesgos  []string `json:"riesgos"`
+}
+
+type Review struct {
+	Veredicto string    `json:"veredicto"` // aprobado | cambios
+	Resumen   string    `json:"resumen"`
+	Hallazgos []Finding `json:"hallazgos"`
+}
+
+type Finding struct {
+	Severidad string `json:"severidad"`
+	Detalle   string `json:"detalle"`
+}
+
+const planSchema = `{"type":"object","properties":{"resumen":{"type":"string","description":"Enfoque en 1-2 frases"},"pasos":{"type":"array","items":{"type":"string"},"description":"3 a 6 pasos concretos"},"archivos":{"type":"array","items":{"type":"string"},"description":"Archivos que probablemente cambien"},"riesgos":{"type":"array","items":{"type":"string"}}},"required":["resumen","pasos","archivos","riesgos"]}`
+
+const reviewSchema = `{"type":"object","properties":{"veredicto":{"type":"string","enum":["aprobado","cambios"]},"resumen":{"type":"string","description":"Conclusión en 1-2 frases"},"hallazgos":{"type":"array","items":{"type":"object","properties":{"severidad":{"type":"string","enum":["alta","media","baja"]},"detalle":{"type":"string"}},"required":["severidad","detalle"]}}},"required":["veredicto","resumen","hallazgos"]}`
+
+// step es un paso en curso con su detalle decodificado.
+type step struct {
+	store.Step
+	d Detail
+}
+
+func (r *Runner) newStep(run *store.Run, role, title string, iteration int, d Detail) *step {
+	s := &step{Step: store.Step{RunID: run.ID, Role: role, Iteration: iteration, Status: store.StepRunning, Title: title}, d: d}
+	s.Detail, _ = json.Marshal(s.d)
+	if err := r.st.CreateStep(&s.Step); err != nil {
+		return s
+	}
+	run.Stage = role
+	r.st.SaveRun(*run)
+	r.emit.Changed(run.ProjectID, run.TaskID, run.ID)
+	return s
+}
+
+func (r *Runner) closeStep(run store.Run, s *step, status, summary string) {
+	s.Status, s.Summary = status, summary
+	if status != store.StepWaiting {
+		s.FinishedAt = store.Now()
+	}
+	s.Detail, _ = json.Marshal(s.d)
+	r.st.SaveStep(s.Step)
+	r.emit.Changed(run.ProjectID, run.TaskID, run.ID)
+}
+
+// ---------- ciclo de vida ----------
+
 // Recover marca como interrumpidas las ejecuciones que quedaron activas
 // cuando la app se cerró.
 func (r *Runner) Recover() error {
@@ -76,12 +151,18 @@ func (r *Runner) Recover() error {
 		return err
 	}
 	for _, run := range runs {
+		steps, _ := r.st.OpenSteps(run.ID)
+		for _, s := range steps {
+			s.Status, s.FinishedAt = store.StepInterrupted, store.Now()
+			s.Summary = "Interrumpido al cerrar la aplicación"
+			r.st.SaveStep(s)
+		}
 		run.Status = store.RunInterrupted
 		run.Error = "la aplicación se cerró durante la ejecución"
-		run.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
+		run.FinishedAt = store.Now()
 		r.st.SaveRun(run)
 		r.st.SetTaskStatus(run.TaskID, store.TaskFailed)
-		r.st.AppendEvent(run, "run.interrupted", "Ejecución interrumpida al cerrar la aplicación", nil)
+		r.st.AppendEvent(run, "", "run.interrupted", "Ejecución interrumpida al cerrar la aplicación", nil)
 	}
 	return nil
 }
@@ -106,7 +187,7 @@ func (r *Runner) ActiveCount() int {
 	return len(r.running)
 }
 
-// StartTask lanza una ejecución nueva (worktree limpio) para la tarea.
+// StartTask lanza el equipo sobre la tarea, en un worktree limpio.
 func (r *Runner) StartTask(taskID string) (store.Run, error) {
 	ctx := context.Background()
 	task, err := r.st.GetTask(taskID)
@@ -144,10 +225,13 @@ func (r *Runner) StartTask(taskID string) (store.Run, error) {
 	short := strings.ReplaceAll(store.NewID(), "-", "")[:8]
 	run := store.Run{
 		TaskID: taskID, ProjectID: proj.ID, Attempt: attempt,
-		Status: store.RunRunning, Stage: store.StageImplement,
+		Status: store.RunRunning, Stage: store.RoleImplement,
 		Branch:       "mc/" + short,
 		WorktreePath: filepath.Join(r.wtRoot, short),
 		BaseCommit:   base,
+	}
+	if proj.UsePlanner {
+		run.Stage = store.RolePlan
 	}
 	if err := os.MkdirAll(r.wtRoot, 0o755); err != nil {
 		return store.Run{}, err
@@ -160,51 +244,50 @@ func (r *Runner) StartTask(taskID string) (store.Run, error) {
 		return store.Run{}, err
 	}
 	r.st.SetTaskStatus(taskID, store.TaskRunning)
-	r.event(run, "run.started", fmt.Sprintf("Intento %d · worktree %s creado desde %s", attempt, run.Branch, proj.BaseBranch),
+	r.event(run, "", "run.started", fmt.Sprintf("Intento %d · worktree %s creado desde %s", attempt, run.Branch, proj.BaseBranch),
 		map[string]any{"branch": run.Branch, "worktree": run.WorktreePath, "baseCommit": base})
 
 	release = false
-	go r.execute(run, proj, buildPrompt(task, ""), "")
+	go r.pipeline(run, proj, task, job{fresh: true})
 	return run, nil
 }
 
-// ReturnRun devuelve la entrega al agente con comentarios. Continúa la misma
-// sesión y el mismo worktree.
+// ReturnRun devuelve la entrega al programador con los comentarios del humano.
+// Continúa la misma ejecución, la misma sesión y el mismo worktree.
 func (r *Runner) ReturnRun(runID, feedback string) (store.Run, error) {
 	feedback = strings.TrimSpace(feedback)
 	if feedback == "" {
-		return store.Run{}, errors.New("escribe qué debe corregir el agente")
+		return store.Run{}, errors.New("escribe qué debe corregir el equipo")
 	}
-	prev, err := r.st.GetRun(runID)
+	run, err := r.st.GetRun(runID)
 	if err != nil {
 		return store.Run{}, err
 	}
-	if prev.Status != store.RunReview {
-		return store.Run{}, fmt.Errorf("solo se puede devolver una entrega en revisión")
+	if run.Status != store.RunReview {
+		return store.Run{}, errors.New("solo se puede devolver una entrega en revisión")
 	}
-	proj, err := r.st.GetProject(prev.ProjectID)
+	proj, err := r.st.GetProject(run.ProjectID)
+	if err != nil {
+		return store.Run{}, err
+	}
+	task, err := r.st.GetTask(run.TaskID)
 	if err != nil {
 		return store.Run{}, err
 	}
 	if err := r.reserve(); err != nil {
 		return store.Run{}, err
 	}
-	prev.Status = store.RunReturned
-	r.st.SaveRun(prev)
-	r.event(prev, "run.returned", "Devuelta con comentarios: "+clip(feedback, 200), map[string]any{"feedback": feedback})
-
-	run := prev
-	run.Attempt = prev.Attempt + 1
-	run.Status, run.Stage = store.RunRunning, store.StageImplement
-	run.Feedback, run.Error, run.DiffStat, run.FinishedAt = feedback, "", "", ""
-	run.CostUSD, run.Turns = 0, 0
-	if err := r.st.CreateRun(&run); err != nil {
-		r.release("")
-		return store.Run{}, err
+	r.closeHuman(run, store.StepReturned, "Devuelto con comentarios")
+	// Las indicaciones humanas se acumulan: el revisor las necesita todas para no
+	// tratar como "fuera de alcance" lo que la persona pidió después.
+	if run.Feedback != "" {
+		run.Feedback += "\n---\n"
 	}
+	run.Status, run.Feedback, run.Error, run.FinishedAt = store.RunRunning, run.Feedback+feedback, "", ""
+	r.st.SaveRun(run)
 	r.st.SetTaskStatus(run.TaskID, store.TaskRunning)
-	r.event(run, "run.started", fmt.Sprintf("Intento %d · continúa en %s con los comentarios", run.Attempt, run.Branch), nil)
-	go r.execute(run, proj, feedbackPrompt(feedback), prev.SessionID)
+	r.event(run, "", "run.returned", "Devuelto por ti: "+clip(feedback, 200), map[string]any{"feedback": feedback})
+	go r.pipeline(run, proj, task, job{reason: feedback, from: store.RoleHuman})
 	return run, nil
 }
 
@@ -243,16 +326,18 @@ func (r *Runner) Approve(runID string) error {
 	}
 	msg := "Mission Control: " + task.Title
 	if err := gitx.CommitAll(ctx, run.WorktreePath, msg); err != nil {
-		return fmt.Errorf("no se pudo confirmar el trabajo del agente: %w", err)
+		return fmt.Errorf("no se pudo confirmar el trabajo del equipo: %w", err)
 	}
 	if err := gitx.Merge(ctx, proj.RepoPath, proj.BaseBranch, run.Branch, msg); err != nil {
 		return err
 	}
 	gitx.RemoveWorktree(ctx, proj.RepoPath, run.WorktreePath, run.Branch, true)
-	run.Status, run.Stage = store.RunApproved, store.StageDone
+	r.closeHuman(run, store.StepOK, "Aprobado y fusionado en "+proj.BaseBranch)
+	run.Status, run.Stage, run.FinishedAt = store.RunApproved, store.RoleHuman, store.Now()
 	r.st.SaveRun(run)
 	r.st.SetTaskStatus(run.TaskID, store.TaskCompleted)
-	r.event(run, "run.approved", "Entrega aprobada y fusionada en "+proj.BaseBranch, nil)
+	r.event(run, "", "run.approved", "Entrega aprobada y fusionada en "+proj.BaseBranch, nil)
+	r.emit.Changed(run.ProjectID, run.TaskID, run.ID)
 	return nil
 }
 
@@ -273,11 +358,23 @@ func (r *Runner) Discard(runID string) error {
 		return err
 	}
 	gitx.RemoveWorktree(ctx, proj.RepoPath, run.WorktreePath, run.Branch, true)
+	r.closeHuman(run, store.StepCanceled, "Descartado")
 	run.Status = store.RunDiscarded
 	r.st.SaveRun(run)
 	r.st.SetTaskStatus(run.TaskID, store.TaskPending)
-	r.event(run, "run.discarded", "Cambios descartados; la tarea vuelve a pendiente", nil)
+	r.event(run, "", "run.discarded", "Cambios descartados; la tarea vuelve a pendiente", nil)
+	r.emit.Changed(run.ProjectID, run.TaskID, run.ID)
 	return nil
+}
+
+func (r *Runner) closeHuman(run store.Run, status, summary string) {
+	steps, _ := r.st.OpenSteps(run.ID)
+	for _, s := range steps {
+		if s.Role == store.RoleHuman {
+			s.Status, s.Summary, s.FinishedAt = status, summary, store.Now()
+			r.st.SaveStep(s)
+		}
+	}
 }
 
 // Diff devuelve el diff de la ejecución contra su commit base.
@@ -292,9 +389,15 @@ func (r *Runner) Diff(runID string) (string, error) {
 	return gitx.Diff(context.Background(), run.WorktreePath, run.BaseCommit)
 }
 
-// ---------- ejecución ----------
+// ---------- el flujo del equipo ----------
 
-func (r *Runner) execute(run store.Run, proj store.Project, prompt, resume string) {
+type job struct {
+	fresh  bool   // primera vuelta: incluye al planificador
+	reason string // motivo de la corrección cuando el trabajo vuelve al programador
+	from   string // rol que lo devolvió
+}
+
+func (r *Runner) pipeline(run store.Run, proj store.Project, task store.Task, j job) {
 	ctx, cancel := context.WithCancel(context.Background())
 	a := &active{cancel: cancel}
 	r.mu.Lock()
@@ -306,57 +409,227 @@ func (r *Runner) execute(run store.Run, proj store.Project, prompt, resume strin
 		r.emit.Changed(run.ProjectID, run.TaskID, run.ID)
 	}()
 
-	res, err := r.runAgent(ctx, a, &run, prompt, resume)
-	if res != nil {
-		run.SessionID, run.CostUSD, run.Turns = res.SessionID, res.CostUSD, res.Turns
-	}
-	if a.wasCanceled() {
-		r.finish(run, store.RunCanceled, store.TaskFailed, "cancelada por el usuario", "run.canceled", "Ejecución cancelada")
-		return
-	}
-	if err != nil || res == nil || res.IsError {
-		msg := "el agente no terminó correctamente"
-		if err != nil {
-			msg = err.Error()
-		} else if res != nil && res.Text != "" {
-			msg = clip(res.Text, 300)
-		}
-		r.finish(run, store.RunFailed, store.TaskFailed, msg, "run.failed", "Falló la implementación: "+msg)
-		return
+	model := proj.Model
+	if model == "" {
+		model = r.cfg.Model
 	}
 
+	var plan *Plan
+	if j.fresh && proj.UsePlanner {
+		plan = r.planStep(ctx, a, &run, task, model)
+		if a.wasCanceled() {
+			r.cancelRun(run)
+			return
+		}
+	}
+
+	reason, from := j.reason, j.from
+	fixes := 0
+	note := ""
+	for {
+		iter := r.countRole(run.ID, store.RoleImplement) + 1
+		if !r.implementStep(ctx, a, &run, task, plan, reason, from, iter, model) {
+			if a.wasCanceled() {
+				r.cancelRun(run)
+			} else {
+				r.failRun(run, "el programador no pudo completar el trabajo")
+			}
+			return
+		}
+
+		if strings.TrimSpace(proj.TestCommand) != "" {
+			ok, s := r.testStep(ctx, a, &run, proj.TestCommand, iter)
+			if a.wasCanceled() {
+				r.cancelRun(run)
+				return
+			}
+			if !ok {
+				if fixes < proj.MaxFixes {
+					fixes++
+					r.closeStep(run, s, store.StepReturned, "Fallaron las pruebas · devuelto al programador")
+					r.event(run, s.ID, "handoff.returned", "Pruebas → programador: hay pruebas que fallan", nil)
+					reason, from = "Las pruebas del proyecto fallaron. Salida (últimas líneas):\n\n"+tail(s.d.Output, 4000), store.RoleTest
+					continue
+				}
+				r.closeStep(run, s, store.StepFailed, fmt.Sprintf("Las pruebas siguen fallando tras %d correcciones", fixes))
+				r.failRun(run, "las pruebas siguen fallando")
+				return
+			}
+			r.closeStep(run, s, store.StepOK, "Pruebas aprobadas")
+		}
+
+		if proj.UseReviewer {
+			rev, s := r.reviewStep(ctx, a, &run, task, model)
+			if a.wasCanceled() {
+				r.cancelRun(run)
+				return
+			}
+			if rev != nil && rev.Veredicto == "cambios" {
+				if fixes < proj.MaxFixes {
+					fixes++
+					r.closeStep(run, s, store.StepReturned, "Pide cambios · devuelto al programador")
+					r.event(run, s.ID, "handoff.returned", "Revisor → programador: "+clip(rev.Resumen, 160), nil)
+					reason, from = "El revisor pidió cambios:\n\n"+formatFindings(rev), store.RoleReview
+					continue
+				}
+				r.closeStep(run, s, store.StepWarn, "Sigue pidiendo cambios; decide tú")
+				note = fmt.Sprintf("El revisor aún pide cambios tras %d correcciones automáticas.", fixes)
+			} else if rev != nil {
+				r.closeStep(run, s, store.StepOK, "Aprobado por el revisor")
+			} else {
+				r.closeStep(run, s, store.StepWarn, "No se obtuvo un veredicto claro")
+				note = "El revisor no entregó un veredicto; revisa con más atención."
+			}
+		}
+		break
+	}
+
+	// Compuerta humana.
 	stat, _ := gitx.DiffStat(ctx, run.WorktreePath, run.BaseCommit)
 	run.DiffStat = stat
-	if strings.TrimSpace(stat) == "" {
-		r.event(run, "diff.empty", "El agente no modificó archivos", nil)
-	}
-
-	if strings.TrimSpace(proj.TestCommand) != "" {
-		run.Stage, run.Status = store.StageTest, store.RunTesting
-		r.save(run)
-		ok := r.runTests(ctx, a, run, proj.TestCommand)
-		if a.wasCanceled() {
-			r.finish(run, store.RunCanceled, store.TaskFailed, "cancelada por el usuario", "run.canceled", "Ejecución cancelada")
-			return
-		}
-		if !ok {
-			r.finish(run, store.RunFailed, store.TaskFailed, "las pruebas fallaron", "run.failed", "Fallaron las pruebas")
-			return
-		}
-	} else {
-		r.event(run, "test.skipped", "Sin comando de pruebas configurado; se omite la verificación", nil)
-	}
-
-	run.Stage, run.Status = store.StageReview, store.RunReview
-	run.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	r.save(run)
+	h := r.newStep(&run, store.RoleHuman, "Tu revisión", 0, Detail{Note: note, DiffStat: stat})
+	r.closeStep(run, h, store.StepWaiting, "Esperando tu decisión")
+	run.Status, run.Stage, run.FinishedAt = store.RunReview, store.RoleHuman, store.Now()
+	r.st.SaveRun(run)
 	r.st.SetTaskStatus(run.TaskID, store.TaskReview)
-	r.event(run, "run.review", "Lista para revisión humana", map[string]any{"diffStat": stat})
+	r.event(run, h.ID, "run.review", "Lista para tu revisión", map[string]any{"diffStat": stat})
 }
 
-func (r *Runner) runAgent(ctx context.Context, a *active, run *store.Run, prompt, resume string) (*claude.Result, error) {
-	args := claude.Args(claude.Options{ResumeSession: resume, MaxTurns: r.cfg.MaxTurns, Model: r.cfg.Model})
-	cmd := procx.Command(ctx, run.WorktreePath, "claude", args...)
+func (r *Runner) planStep(ctx context.Context, a *active, run *store.Run, task store.Task, model string) *Plan {
+	s := r.newStep(run, store.RolePlan, "Plan", 1, Detail{})
+	r.event(*run, s.ID, "handoff", "Tarea → planificador", nil)
+	res, err := r.runClaude(ctx, a, run, s, planPrompt(task), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: planSchema})
+	r.addCost(run, s, res)
+	if a.wasCanceled() {
+		r.closeStep(*run, s, store.StepCanceled, "Cancelado")
+		return nil
+	}
+	var p Plan
+	if err != nil || res == nil || res.Structured == nil || json.Unmarshal(res.Structured, &p) != nil {
+		s.d.Error = errText(err, res)
+		r.closeStep(*run, s, store.StepWarn, "Sin plan; el programador planificará por su cuenta")
+		return nil
+	}
+	s.d.Plan = &p
+	r.closeStep(*run, s, store.StepOK, p.Resumen)
+	return &p
+}
+
+func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, task store.Task, plan *Plan, reason, from string, iter int, model string) bool {
+	title := "Implementación"
+	if iter > 1 {
+		title = fmt.Sprintf("Corrección %d", iter-1)
+	}
+	s := r.newStep(run, store.RoleImplement, title, iter, Detail{Reason: reason, From: from})
+	switch {
+	case from != "":
+		r.event(*run, s.ID, "handoff", roleName(from)+" → programador", nil)
+	case plan != nil:
+		r.event(*run, s.ID, "handoff", "Planificador → programador", nil)
+	default:
+		r.event(*run, s.ID, "handoff", "Tarea → programador", nil)
+	}
+	prompt := implementPrompt(task, plan)
+	resume := ""
+	if reason != "" && run.SessionID != "" {
+		prompt, resume = fixPrompt(from, reason), run.SessionID
+	} else if reason != "" {
+		prompt += "\n\n## Corrección pedida\n" + reason
+	}
+	res, err := r.runClaude(ctx, a, run, s, prompt, claude.Options{MaxTurns: r.cfg.MaxTurns, Model: model, ResumeSession: resume})
+	r.addCost(run, s, res)
+	if res != nil && res.SessionID != "" {
+		run.SessionID = res.SessionID
+		r.st.SaveRun(*run)
+	}
+	if a.wasCanceled() {
+		r.closeStep(*run, s, store.StepCanceled, "Cancelado")
+		return false
+	}
+	if err != nil || res == nil || res.IsError {
+		s.d.Error = errText(err, res)
+		r.closeStep(*run, s, store.StepFailed, "Falló: "+clip(s.d.Error, 160))
+		return false
+	}
+	s.d.Result = res.Text
+	files, _ := gitx.ChangedFiles(ctx, run.WorktreePath, run.BaseCommit)
+	s.d.Files = files
+	stat, _ := gitx.DiffStat(ctx, run.WorktreePath, run.BaseCommit)
+	s.d.DiffStat = stat
+	run.DiffStat = stat
+	r.st.SaveRun(*run)
+	summary := fmt.Sprintf("%d archivo(s) con cambios", len(files))
+	if len(files) == 0 {
+		summary = "No modificó archivos"
+	}
+	r.closeStep(*run, s, store.StepOK, summary)
+	return true
+}
+
+func (r *Runner) testStep(ctx context.Context, a *active, runp *store.Run, line string, iter int) (bool, *step) {
+	s := r.newStep(runp, store.RoleTest, "Pruebas", iter, Detail{Command: line})
+	run := *runp
+	r.event(run, s.ID, "handoff", "Programador → pruebas", nil)
+	r.event(run, s.ID, "test.started", "Ejecutando: "+line, map[string]any{"command": line})
+	tctx, cancel := context.WithTimeout(ctx, r.cfg.TestTimeout)
+	defer cancel()
+	cmd := procx.Shell(tctx, run.WorktreePath, line)
+	var buf tailBuffer
+	buf.max = 12000
+	cmd.Stdout, cmd.Stderr = &buf, &buf
+	start := time.Now()
+	if err := cmd.Start(); err != nil {
+		s.d.Output = err.Error()
+		r.event(run, s.ID, "test.finished", "No se pudo ejecutar el comando de pruebas", map[string]any{"ok": false})
+		return false, s
+	}
+	a.setKill(func() { procx.KillTree(cmd) })
+	err := cmd.Wait()
+	a.setKill(nil)
+	if a.wasCanceled() {
+		r.closeStep(run, s, store.StepCanceled, "Cancelado")
+		return false, s
+	}
+	code := 0
+	if cmd.ProcessState != nil {
+		code = cmd.ProcessState.ExitCode()
+	}
+	s.d.ExitCode, s.d.Output = &code, buf.String()
+	ok := err == nil
+	sum := fmt.Sprintf("Pruebas aprobadas en %s", time.Since(start).Round(time.Second))
+	if !ok {
+		sum = fmt.Sprintf("Pruebas fallidas · código %d", code)
+		if tctx.Err() == context.DeadlineExceeded {
+			sum = "Pruebas canceladas por tiempo límite"
+		}
+	}
+	r.event(run, s.ID, "test.finished", sum, map[string]any{"ok": ok, "exitCode": code})
+	return ok, s
+}
+
+func (r *Runner) reviewStep(ctx context.Context, a *active, run *store.Run, task store.Task, model string) (*Review, *step) {
+	iter := r.countRole(run.ID, store.RoleReview) + 1
+	s := r.newStep(run, store.RoleReview, "Revisión", iter, Detail{})
+	r.event(*run, s.ID, "handoff", "Programador → revisor", nil)
+	diff, _ := gitx.Diff(ctx, run.WorktreePath, run.BaseCommit)
+	res, err := r.runClaude(ctx, a, run, s, reviewPrompt(task, run.Feedback, diff), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: reviewSchema})
+	r.addCost(run, s, res)
+	if a.wasCanceled() {
+		r.closeStep(*run, s, store.StepCanceled, "Cancelado")
+		return nil, s
+	}
+	var rev Review
+	if err != nil || res == nil || res.Structured == nil || json.Unmarshal(res.Structured, &rev) != nil {
+		s.d.Error = errText(err, res)
+		return nil, s
+	}
+	s.d.Review = &rev
+	return &rev, s
+}
+
+// runClaude ejecuta Claude Code y convierte su salida en eventos del paso.
+func (r *Runner) runClaude(ctx context.Context, a *active, run *store.Run, s *step, prompt string, opts claude.Options) (*claude.Result, error) {
+	cmd := procx.Command(ctx, run.WorktreePath, "claude", claude.Args(opts)...)
 	cmd.Stdin = strings.NewReader(prompt)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -378,13 +651,13 @@ func (r *Runner) runAgent(ctx context.Context, a *active, run *store.Run, prompt
 			continue // línea no JSON: se ignora
 		}
 		for _, e := range evs {
-			if e.Type == "agent.started" {
-				if sid, _ := e.Payload["sessionId"].(string); sid != "" && run.SessionID == "" {
-					run.SessionID = sid
-					r.save(*run)
+			if e.Type == "agent.started" && s.SessionID == "" {
+				if sid, _ := e.Payload["sessionId"].(string); sid != "" {
+					s.SessionID = sid
+					r.st.SaveStep(s.Step)
 				}
 			}
-			r.event(*run, e.Type, e.Summary, e.Payload)
+			r.event(*run, s.ID, e.Type, e.Summary, e.Payload)
 		}
 		if res != nil {
 			result = res
@@ -402,40 +675,39 @@ func (r *Runner) runAgent(ctx context.Context, a *active, run *store.Run, prompt
 	return result, nil
 }
 
-func (r *Runner) runTests(ctx context.Context, a *active, run store.Run, line string) bool {
-	r.event(run, "test.started", "Ejecutando pruebas: "+line, map[string]any{"command": line})
-	tctx, cancel := context.WithTimeout(ctx, r.cfg.TestTimeout)
-	defer cancel()
-	cmd := procx.Shell(tctx, run.WorktreePath, line)
-	var buf tailBuffer
-	buf.max = 12000
-	cmd.Stdout, cmd.Stderr = &buf, &buf
-	start := time.Now()
-	if err := cmd.Start(); err != nil {
-		r.event(run, "test.finished", "No se pudo ejecutar el comando de pruebas", map[string]any{"ok": false, "output": err.Error()})
-		return false
+// ---------- utilidades ----------
+
+func (r *Runner) addCost(run *store.Run, s *step, res *claude.Result) {
+	if res == nil {
+		return
 	}
-	a.setKill(func() { procx.KillTree(cmd) })
-	err := cmd.Wait()
-	a.setKill(nil)
-	out := buf.String()
-	ok := err == nil
-	code := 0
-	if cmd.ProcessState != nil {
-		code = cmd.ProcessState.ExitCode()
+	s.CostUSD, s.Turns = res.CostUSD, res.Turns
+	if s.SessionID == "" {
+		s.SessionID = res.SessionID
 	}
-	sum := fmt.Sprintf("Pruebas aprobadas (%s)", time.Since(start).Round(time.Second))
-	if !ok {
-		sum = fmt.Sprintf("Pruebas fallidas · código %d", code)
-		if tctx.Err() == context.DeadlineExceeded {
-			sum = "Pruebas canceladas por tiempo límite"
-		}
-	}
-	r.event(run, "test.finished", sum, map[string]any{"ok": ok, "exitCode": code, "output": out})
-	return ok
+	run.CostUSD += res.CostUSD
+	run.Turns += res.Turns
+	r.st.SaveRun(*run)
 }
 
-// ---------- utilidades ----------
+func (r *Runner) countRole(runID, role string) int {
+	steps, _ := r.st.ListSteps(runID)
+	n := 0
+	for _, s := range steps {
+		if s.Role == role {
+			n++
+		}
+	}
+	return n
+}
+
+func (r *Runner) cancelRun(run store.Run) {
+	r.finish(run, store.RunCanceled, store.TaskFailed, "cancelada por el usuario", "run.canceled", "Ejecución cancelada")
+}
+
+func (r *Runner) failRun(run store.Run, msg string) {
+	r.finish(run, store.RunFailed, store.TaskFailed, msg, "run.failed", "Falló: "+msg)
+}
 
 func (r *Runner) reserve() error {
 	r.mu.Lock()
@@ -470,20 +742,16 @@ func (r *Runner) cleanupWorktree(ctx context.Context, proj store.Project, prev s
 
 func (r *Runner) finish(run store.Run, status, taskStatus, errMsg, evType, summary string) {
 	run.Status, run.Error = status, errMsg
-	run.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	r.save(run)
-	r.st.SetTaskStatus(run.TaskID, taskStatus)
-	r.event(run, evType, summary, map[string]any{"error": errMsg})
-}
-
-func (r *Runner) save(run store.Run) {
+	run.FinishedAt = store.Now()
 	r.st.SaveRun(run)
+	r.st.SetTaskStatus(run.TaskID, taskStatus)
+	r.event(run, "", evType, summary, map[string]any{"error": errMsg})
 	r.emit.Changed(run.ProjectID, run.TaskID, run.ID)
 }
 
 // event persiste primero y luego publica a la interfaz.
-func (r *Runner) event(run store.Run, typ, summary string, payload any) {
-	e, err := r.st.AppendEvent(run, typ, summary, payload)
+func (r *Runner) event(run store.Run, stepID, typ, summary string, payload any) {
+	e, err := r.st.AppendEvent(run, stepID, typ, summary, payload)
 	if err != nil {
 		return
 	}
@@ -502,25 +770,39 @@ func (a *active) wasCanceled() bool {
 	return a.canceled
 }
 
-func buildPrompt(t store.Task, _ string) string {
-	var b strings.Builder
-	b.WriteString("Eres un agente de desarrollo trabajando en un git worktree aislado de este repositorio.\n")
-	b.WriteString("Reglas: trabaja solo dentro de esta carpeta; no hagas commits ni cambies de rama; ")
-	b.WriteString("si el proyecto tiene pruebas, ejecútalas antes de terminar. ")
-	b.WriteString("Al final, resume en pocas líneas qué cambiaste y cómo verificarlo.\n\n")
-	b.WriteString("## Tarea\n" + t.Title + "\n")
-	if s := strings.TrimSpace(t.Goal); s != "" {
-		b.WriteString("\n## Objetivo\n" + s + "\n")
+func roleName(role string) string {
+	switch role {
+	case store.RolePlan:
+		return "Planificador"
+	case store.RoleImplement:
+		return "Programador"
+	case store.RoleTest:
+		return "Pruebas"
+	case store.RoleReview:
+		return "Revisor"
+	case store.RoleHuman:
+		return "Tú"
 	}
-	if s := strings.TrimSpace(t.Acceptance); s != "" {
-		b.WriteString("\n## Criterios de aceptación\n" + s + "\n")
-	}
-	return b.String()
+	return role
 }
 
-func feedbackPrompt(feedback string) string {
-	return "La revisión humana devolvió tu entrega. Corrige lo siguiente en el mismo worktree, " +
-		"sin hacer commits, y vuelve a resumir los cambios:\n\n" + feedback
+func errText(err error, res *claude.Result) string {
+	if err != nil {
+		return err.Error()
+	}
+	if res != nil && res.Text != "" {
+		return clip(res.Text, 300)
+	}
+	return "el agente no entregó un resultado"
+}
+
+func formatFindings(rev *Review) string {
+	var b strings.Builder
+	b.WriteString(rev.Resumen + "\n")
+	for _, f := range rev.Hallazgos {
+		fmt.Fprintf(&b, "- [%s] %s\n", f.Severidad, f.Detalle)
+	}
+	return b.String()
 }
 
 func clip(s string, n int) string {
@@ -529,6 +811,13 @@ func clip(s string, n int) string {
 		return string(r)
 	}
 	return string(r[:n]) + "…"
+}
+
+func tail(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return "…" + s[len(s)-n:]
 }
 
 type limitWriter struct {

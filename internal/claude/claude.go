@@ -16,12 +16,26 @@ type Options struct {
 	ResumeSession string // si no está vacío, continúa esa sesión (--resume)
 	MaxTurns      int
 	Model         string // vacío = modelo por defecto del CLI
+	ReadOnly      bool   // sin edición de archivos (planificador y revisor)
+	JSONSchema    string // si se indica, la respuesta final llega como salida estructurada
 }
+
+// ReadOnlyTools son las herramientas que se le quitan a un agente de solo lectura.
+var readOnlyDenied = []string{"Edit", "Write", "MultiEdit", "NotebookEdit", "Bash", "PowerShell"}
 
 // Args devuelve los argumentos del CLI. El prompt se envía por stdin.
 func Args(o Options) []string {
-	args := []string{"-p", "--output-format", "stream-json", "--verbose",
-		"--permission-mode", "acceptEdits"}
+	mode := "acceptEdits"
+	if o.ReadOnly {
+		mode = "default"
+	}
+	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--permission-mode", mode}
+	if o.ReadOnly {
+		args = append(args, "--disallowedTools", strings.Join(readOnlyDenied, " "))
+	}
+	if o.JSONSchema != "" {
+		args = append(args, "--json-schema", o.JSONSchema)
+	}
 	if o.MaxTurns > 0 {
 		args = append(args, "--max-turns", fmt.Sprint(o.MaxTurns))
 	}
@@ -43,11 +57,12 @@ type Event struct {
 
 // Result reúne lo que interesa del mensaje final.
 type Result struct {
-	SessionID string
-	CostUSD   float64
-	Turns     int
-	IsError   bool
-	Text      string
+	SessionID  string
+	CostUSD    float64
+	Turns      int
+	IsError    bool
+	Text       string
+	Structured json.RawMessage // salida estructurada cuando se pidió --json-schema
 }
 
 type contentBlock struct {
@@ -76,6 +91,7 @@ type line struct {
 	TotalCostUSD      float64           `json:"total_cost_usd"`
 	Result            string            `json:"result"`
 	PermissionDenials []json.RawMessage `json:"permission_denials"`
+	StructuredOutput  json.RawMessage   `json:"structured_output"`
 	// rate_limit_event
 	RateLimitInfo *struct {
 		UnifiedWindows map[string]struct {
@@ -165,7 +181,10 @@ func Parse(raw []byte) ([]Event, *Result, error) {
 			Payload: map[string]any{"windows": w}}}, nil, nil
 	case "result":
 		res := &Result{SessionID: l.SessionID, CostUSD: l.TotalCostUSD, Turns: l.NumTurns,
-			IsError: l.IsError || l.Subtype != "success", Text: l.Result}
+			IsError: l.IsError || l.Subtype != "success", Text: l.Result, Structured: l.StructuredOutput}
+		if string(res.Structured) == "null" {
+			res.Structured = nil
+		}
 		sum := fmt.Sprintf("Agente terminó · %d turnos · ~US$%.2f (estimado)", l.NumTurns, l.TotalCostUSD)
 		if res.IsError {
 			sum = fmt.Sprintf("Agente terminó con error (%s)", l.Subtype)

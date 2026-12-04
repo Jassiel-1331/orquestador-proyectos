@@ -1,35 +1,3 @@
-export type Tone = "neutral" | "info" | "warn" | "ok" | "bad" | "violet";
-
-const TASK: Record<string, [string, Tone]> = {
-  pendiente: ["Pendiente", "neutral"],
-  ejecutando: ["En curso", "info"],
-  revision: ["Para revisar", "violet"],
-  fallida: ["Falló", "bad"],
-  completada: ["Entregada", "ok"],
-};
-
-const RUN: Record<string, [string, Tone]> = {
-  ejecutando: ["Implementando", "info"],
-  probando: ["Probando", "warn"],
-  revision: ["Para revisar", "violet"],
-  fallida: ["Falló", "bad"],
-  aprobada: ["Aprobada", "ok"],
-  devuelta: ["Devuelta", "neutral"],
-  descartada: ["Descartada", "neutral"],
-  cancelada: ["Cancelada", "neutral"],
-  interrumpida: ["Interrumpida", "bad"],
-};
-
-export const taskStatus = (s: string): [string, Tone] => TASK[s] ?? [s, "neutral"];
-export const runStatus = (s: string): [string, Tone] => RUN[s] ?? [s, "neutral"];
-
-export const STAGES = [
-  { id: "implementacion", label: "Implementación" },
-  { id: "pruebas", label: "Pruebas" },
-  { id: "revision", label: "Revisión" },
-  { id: "entregada", label: "Entregada" },
-];
-
 /** Hora local corta. */
 export function time(iso: string): string {
   if (!iso) return "";
@@ -46,14 +14,14 @@ export function ago(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-/** Icono corto por tipo de evento. */
-export function eventIcon(type: string): string {
-  if (type.startsWith("tool.started")) return "›";
-  if (type === "tool.finished") return "✓";
-  if (type === "agent.message") return "💬";
-  if (type === "agent.delegated") return "↳";
-  if (type.startsWith("test.")) return "⚑";
-  if (type === "agent.limits") return "◔";
-  if (type.endsWith("failed") || type.endsWith("interrupted")) return "✕";
-  return "•";
+/** Duración entre dos instantes (o hasta ahora). */
+export function duration(from: string, to?: string, now = Date.now()): string {
+  if (!from) return "";
+  const s = Math.max(0, ((to ? new Date(to).getTime() : now) - new Date(from).getTime()) / 1000);
+  if (s < 60) return `${Math.round(s)} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min ${Math.round(s % 60)} s`;
+  return `${Math.floor(m / 60)} h ${m % 60} min`;
 }
+
+export const usd = (v: number) => (v > 0 ? `US$${v < 0.1 ? v.toFixed(3) : v.toFixed(2)}` : "—");

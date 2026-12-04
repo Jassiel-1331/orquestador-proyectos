@@ -1,9 +1,35 @@
 # Mission Control
 
-Aplicación de escritorio local para delegar tareas de código a agentes de IA.
-Cada tarea corre en un **git worktree aislado**, el agente (Claude Code) trabaja solo,
-se ejecutan las pruebas del proyecto y el usuario **revisa el diff al final** para
-aprobar (fusionar), devolver con comentarios o descartar.
+Aplicación de escritorio local para delegar tareas de código a un **equipo de agentes de IA**.
+Cada tarea corre en un **git worktree aislado** y pasa por un equipo que trabaja solo:
+
+```
+Planificador → Programador → Pruebas → Revisor → Tú
+                    ↑            │          │
+                    └── devuelve ┴──────────┘   (hasta N correcciones automáticas)
+```
+
+- **Planificador** (opcional): explora el repo en solo lectura y entrega un plan estructurado.
+- **Programador**: edita el código en el worktree; continúa su misma sesión en cada corrección.
+- **Pruebas** (si el proyecto tiene comando): si fallan, el trabajo vuelve al programador con la salida.
+- **Revisor** (opcional): lee el diff frente a la tarea y aprueba o pide cambios concretos.
+- **Tú**: revisas al final y decides: aprobar y fusionar, devolver con comentarios o descartar.
+
+## Interfaz
+
+- **Carriles (swimlanes)**: una fila por rol y una columna por paso, en orden. Los traspasos se
+  dibujan como flechas; las devoluciones, como flechas rojas curvas hacia el programador.
+- **Figuras animadas por agente** (constelación, engranajes, anillo, radar, trayectoria, sonar
+  para subagentes, orbe para el proyecto). La forma dice quién es; el movimiento dice qué hace:
+  en cola respira · analizando orbita · ejecutando gira y fluye · validando oscila ·
+  devuelto se sacude · completado se asienta. Cada fase tiene además etiqueta y color.
+- **Inspector**: resumen de lo que entregó cada agente (plan, archivos, pruebas, veredicto),
+  actividad paso a paso y diff. Ahí está tu decisión final.
+- **Modo sencillo**: lenguaje llano, sin detalles técnicos (costos, herramientas, ramas).
+- **Tema claro/oscuro** y `prefers-reduced-motion`. Fuentes incluidas (sin red).
+
+Para diseñar sin el backend: `npm --prefix frontend run dev` y abrir
+`http://localhost:9245/?demo` (backend simulado; no se incluye en la compilación).
 
 ## Stack
 
@@ -13,19 +39,19 @@ aprobar (fusionar), devolver con comentarios o descartar.
 | Interfaz | Svelte 5 + TypeScript + Vite |
 | Núcleo | Go 1.27 |
 | Persistencia | SQLite (`modernc.org/sqlite`, sin CGO) |
-| Agente | Claude Code CLI en modo headless (`claude -p --output-format stream-json`) |
+| Agente | Claude Code CLI headless (`claude -p --output-format stream-json`, `--json-schema` para plan y revisión) |
 
 ## Estructura
 
 ```
 main.go                 arranque de Wails, ventana y servicios
 service.go              fachada expuesta a la interfaz (MissionService)
-internal/store          SQLite: proyectos, tareas, ejecuciones, eventos (append-only)
-internal/runner         supervisor: worktree → agente → pruebas → revisión → fusión
+internal/store          SQLite: proyectos, tareas, ejecuciones, pasos del equipo, eventos (append-only)
+internal/runner         el equipo: worktree → plan → programación → pruebas → revisión → tú
 internal/claude         adaptador de Claude Code: argumentos y parseo del stream
 internal/gitx           operaciones git (worktree, diff, merge)
 internal/procx          procesos sin consola y cancelación del árbol de procesos
-frontend/src            interfaz (provisional, neutra hasta tener el diseño final)
+frontend/src            interfaz: flow/ (carriles, tarjetas, inspector), lib/ (figuras, roles, api)
 docs/                   charter, investigación y propuestas de arquitectura
 ```
 
@@ -40,7 +66,7 @@ docs/                   charter, investigación y propuestas de arquitectura
 wails3 dev            # desarrollo con recarga
 wails3 build          # genera bin\missioncontrol.exe
 go test ./internal/...                     # pruebas unitarias
-$env:MC_E2E='1'; go test ./internal/runner -run TestEndToEnd -v   # flujo real con Claude (consume cuota)
+$env:MC_E2E='1'; go test ./internal/runner -run TestEndToEnd -v   # equipo real con Claude haiku (~US$0.02)
 ```
 
 Los datos se guardan en `%APPDATA%\MissionControl` (base de datos y worktrees).
@@ -48,9 +74,9 @@ Se puede cambiar con la variable `MISSIONCONTROL_DATA`.
 
 ## Límites actuales
 
-- Un solo agente (Claude Code); máximo 2 ejecuciones simultáneas y 40 turnos por ejecución.
-- El agente corre con `--permission-mode acceptEdits`: puede editar archivos del worktree,
-  pero los comandos de shell que requieren aprobación se le deniegan. Las pruebas las
-  ejecuta Mission Control con el comando configurado en el proyecto.
+- Un solo proveedor de agentes (Claude Code); máximo 2 ejecuciones simultáneas y 40 turnos por agente.
+- El programador corre con `--permission-mode acceptEdits`: edita archivos del worktree, pero los
+  comandos de shell que requieren aprobación se le deniegan; las pruebas las ejecuta Mission Control.
+  Planificador y revisor no pueden editar ni ejecutar comandos.
 - Para fusionar, el repositorio principal debe estar en la rama base y sin cambios sin confirmar.
-- Al cerrar la app, las ejecuciones en curso se detienen.
+- Al cerrar la app, las ejecuciones en curso se detienen (se marcan como interrumpidas al reabrir).

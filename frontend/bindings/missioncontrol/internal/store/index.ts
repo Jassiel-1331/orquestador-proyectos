@@ -6,5 +6,6 @@ export type {
     Project,
     ProjectSummary,
     Run,
+    Step,
     Task
 } from "./models.js";
