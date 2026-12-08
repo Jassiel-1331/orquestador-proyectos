@@ -1,0 +1,55 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Evidencia PR 22</title><style>
+body{margin:0;background:#12161F;font-family:"Segoe UI",system-ui,sans-serif;color:#E6E8EC}
+.wrap{padding:36px 44px}
+h1{font-size:24px;margin:0 0 4px;color:#F7F6F2}
+.sub{font-size:14px;color:#9AA3B2;margin-bottom:22px}
+pre{margin:0;background:#0B0E14;border-radius:12px;padding:22px 26px;font:14px/1.55 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;color:#C9D1DC}
+.cmd{color:#E8A33D;font-weight:600}.ok{color:#4FC08D}.agent{color:#7CC4F5}
+</style></head><body><div class="wrap">
+<h1>Evidencia · Issue #21 → PR #22 (agente) → CI → fusión</h1>
+<div class="sub">Salida real de gh y git en Jassiel-1331/orquestador-proyectos · capturada el 7 de diciembre de 2026</div>
+<pre>
+<span class="cmd">$ gh issue view 21</span>
+#21 Autoría del proyecto en el README
+estado: <span class="ok">CLOSED</span>
+etiquetas: agente, entregable
+
+<span class="cmd">$ gh pr view 22</span>
+#22 docs(readme): autoría y reparto persona / agente
+rama: docs/autoria → main
+estado: <span class="ok">MERGED</span> (2026-12-08T02:27:28Z)
+etiquetas: agente, entregable
+cierra: #21
+
+<span class="cmd">$ gh pr checks 22</span>
+Pruebas (Go + interfaz)	<span class="ok">pass</span>	1m13s
+
+<span class="cmd">$ git log -1 --format=fuller c8ec340</span>
+commit c8ec3409088b4e0ca83f5834a013c59af32f5c5d
+Autor:     Einer Mosquera
+Fecha:     2026-12-07 21:25:53 -0500
+
+docs(readme): autoría del proyecto y reparto persona / agente
+
+Closes #21
+
+<span class="agent">Agent: Claude Code</span>
+Co-Authored-By: Claude Opus 5.5 &lt;noreply@anthropic.com&gt;
+
+<span class="cmd">$ git log --format="%h %s | %(trailers:key=Agent,valueonly,separator=)" -6 main</span>
+0f5d358 Merge pull request #22 from Jassiel-1331/docs/autoria | 
+c8ec340 docs(readme): autoría del proyecto y reparto persona / agente <span class="agent">| Claude Code</span>
+552cb90 Merge pull request #20 from Jassiel-1331/docs/guion-demo-preparado | 
+3957817 docs: guion con el proyecto de ejemplo ya preparado <span class="agent">| Claude Code</span>
+1155114 Merge pull request #19 from Jassiel-1331/docs/specs-y-entrega | 
+562070c Merge pull request #17 from Jassiel-1331/feat/commits-agente-identificables | 
+
+<span class="cmd">$ gh pr list --state merged --json number,title,labels</span>
+#22 [agente, entregable] docs(readme): autoría y reparto persona / agente
+#20 [agente, entregable] docs: guion de demo con el proyecto de ejemplo preparado
+#19 [agente, entregable] docs: specs, arquitectura final, CHANGELOG, CLAUDE.md y skills
+#18 [agente] feat(mcp): servidor MCP de Mission Control y puente stdio
+#17 [agente] feat: commits del agente identificables y fusión firmada por la persona
+#16 [enhancement, agente, ui] feat: proyectos sin preparación manual, levantar el proyecto, lienzo en vivo y resultado final
+#15 [agente, ci] ci: pruebas automatizadas y convención humano/agente
+</pre></div></body></html>
