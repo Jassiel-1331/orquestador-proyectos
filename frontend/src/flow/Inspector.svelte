@@ -8,6 +8,7 @@
   import { duration, time, usd } from "../lib/format";
   import Glyph from "../lib/Glyph.svelte";
   import Icon from "../lib/Icon.svelte";
+  import RunPanel from "../lib/RunPanel.svelte";
   import { ROLES, roleName, runLabel, stepLabel, stepPhase, toolFriendly, type RoleId } from "../lib/roles";
 
   let {
@@ -21,7 +22,15 @@
     ondiscard,
     oncancel,
     onretry,
+    pinned = true,
+    onpin,
+    onclose,
+    tab = $bindable("summary"),
   }: {
+    pinned?: boolean;
+    onpin?: () => void;
+    onclose?: () => void;
+    tab?: "summary" | "activity" | "changes";
     run: Run | null;
     step: Step | null;
     events: MCEvent[];
@@ -34,7 +43,6 @@
     onretry: () => Promise<void>;
   } = $props();
 
-  let tab = $state<"summary" | "activity" | "changes">("summary");
   let feedback = $state("");
   let returning = $state(false);
   let busy = $state(false);
@@ -131,7 +139,19 @@
   const SEV: Record<string, string> = { alta: "bad", media: "warn", baja: "" };
 </script>
 
-<aside class="inspector">
+<aside class="inspector" class:floating={!pinned}>
+  {#if onpin || onclose}
+    <div class="win">
+      {#if onpin}
+        <button class="ic" onclick={onpin} title={pinned ? "Desfijar: el panel flota y se cierra solo" : "Fijar el panel al lado"} aria-label={pinned ? "Desfijar panel" : "Fijar panel"}>
+          <Icon name={pinned ? "unpin" : "pin"} size={15} />
+        </button>
+      {/if}
+      {#if onclose}
+        <button class="ic" onclick={onclose} title="Plegar el panel" aria-label="Plegar panel"><Icon name="x" size={15} /></button>
+      {/if}
+    </div>
+  {/if}
   {#if !run}
     <div class="blank">
       <Glyph kind="orb" phase="queued" size={64} />
@@ -220,6 +240,35 @@
                 <p class="lead">{step.summary}</p>
               {/if}
             </section>
+            {#if d.merge}
+              {@const mg = d.merge}
+              <section class="merged">
+                <span class="eyebrow">{friendly ? "Qué quedó en tu proyecto" : "Resultado de la fusión"}</span>
+                {#if !friendly}
+                  <dl class="kv">
+                    <dt>Rama</dt><dd class="mono">{mg.branch}</dd>
+                    <dt>Commit</dt><dd class="mono selectable">{mg.commit.slice(0, 10)}</dd>
+                    <dt>Carpeta</dt><dd class="mono selectable" title={mg.repo}>{mg.repo}</dd>
+                  </dl>
+                {/if}
+                <div class="row" style="gap:6px">
+                  <span class="file mono">{mg.files.length} archivo{mg.files.length === 1 ? "" : "s"}</span>
+                  <span class="file mono add">+{mg.added}</span>
+                  <span class="file mono del">−{mg.deleted}</span>
+                </div>
+                <ul class="flist">
+                  {#each mg.files as f}
+                    <li>
+                      <span class="st st-{f.status}" title={f.status === "A" ? "nuevo" : f.status === "D" ? "borrado" : "modificado"}>{f.status === "A" ? "nuevo" : f.status === "D" ? "borrado" : "editado"}</span>
+                      <span class="mono ellipsis grow" title={f.path}>{f.path}</span>
+                      {#if !f.binary && !friendly}<span class="mono add">+{f.added}</span><span class="mono del">−{f.deleted}</span>{/if}
+                    </li>
+                  {/each}
+                </ul>
+                <span class="eyebrow" style="margin-top:4px">{friendly ? "Verlo funcionando" : "Levantar el proyecto"}</span>
+                {#key run.id}<RunPanel projectId={run.projectId} {friendly} />{/key}
+              </section>
+            {/if}
           {:else}
             <section>
               {#if d.result}<p class="lead selectable prose">{d.result}</p>{:else}<p class="lead">{step.summary}</p>{/if}
@@ -282,6 +331,9 @@
             </button>
           </div>
         {:else}
+          <div class="try">
+            {#key run.id}<RunPanel projectId={run.projectId} runId={run.id} {friendly} compact />{/key}
+          </div>
           <button class="btn ok big" disabled={busy} onclick={() => act(onapprove)}>
             <Icon name="merge" /> {friendly ? "Me gusta, aplicar cambios" : "Aprobar y fusionar"}
           </button>
@@ -305,10 +357,14 @@
 </aside>
 
 <style>
-  .inspector { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-left: 1px solid var(--line); }
+  .inspector { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--surface); border-left: 1px solid var(--line); }
+  .inspector.floating { border: 1px solid var(--line); border-radius: var(--r-l) 0 0 var(--r-l); box-shadow: var(--shadow-l, 0 18px 48px rgba(0, 0, 0, .35)); }
+  .win { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; gap: 2px; }
+  .ic { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--r-s); background: none; color: var(--text-3); cursor: pointer; }
+  .ic:hover { background: var(--surface-3); color: var(--text); }
   .blank { flex: 1; display: grid; place-items: center; align-content: center; gap: 16px; text-align: center; padding: 30px; color: var(--text-3); }
 
-  header { display: flex; gap: 12px; align-items: center; padding: 16px 16px 12px; }
+  header { display: flex; gap: 12px; align-items: center; padding: 16px 78px 12px 16px; }
   header > div { display: grid; gap: 2px; justify-items: start; }
   header h3 { font-size: 15px; max-width: 100%; }
 
@@ -368,4 +424,18 @@
   .foot-err { margin: 0 16px 8px; }
   .gate { padding: 12px 16px 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; background: var(--surface-2); animation: mc-enter .35s var(--ease-out); }
   .gate .big { height: 38px; font-size: 14px; }
+  .merged { gap: 8px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; font-size: 12px; }
+  .kv dt { color: var(--text-3); }
+  .kv dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+  .add { color: var(--ok); }
+  .del { color: var(--bad); }
+  .flist { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; max-height: 220px; overflow: auto; }
+  .flist li { display: flex; align-items: center; gap: 7px; font-size: 11.5px; min-width: 0; }
+  .flist .grow { min-width: 0; color: var(--text-2); }
+  .flist .mono.add, .flist .mono.del { font-size: 10.5px; flex: none; }
+  .st { flex: none; font-size: 10px; font-weight: 700; border-radius: 4px; padding: 0 5px; background: var(--surface-3); color: var(--text-2); }
+  .st-A { background: var(--ok-soft); color: var(--ok); }
+  .st-D { background: var(--bad-soft); color: var(--bad); }
+  .try { padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
 </style>

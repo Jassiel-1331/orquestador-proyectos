@@ -129,6 +129,26 @@
   function select(id: string) {
     selectedId = id;
     follow = false;
+    if (!prefs.inspectorOpen) prefs.setInspector(true);
+  }
+
+  // ---------- panel de detalles ----------
+  const panelOpen = $derived(prefs.inspectorOpen);
+  const pinned = $derived(prefs.inspectorPinned);
+  const togglePanel = () => prefs.setInspector(!prefs.inspectorOpen);
+  const togglePin = () => prefs.setInspector(true, !prefs.inspectorPinned);
+  function onKey(e: KeyboardEvent) {
+    if (e.key === "Escape" && panelOpen && !pinned && !(e.target as HTMLElement)?.closest?.("textarea,input")) prefs.setInspector(false);
+  }
+  const needsYou = $derived(run?.status === "revision");
+
+  // Desde el nodo «Resultado»: muestra el paso final en el panel, en la pestaña pedida.
+  let inspTab = $state<"summary" | "activity" | "changes">("summary");
+  function openResult(tab: "summary" | "changes") {
+    const h = [...steps].reverse().find((s) => s.role === "human");
+    if (h) select(h.id);
+    inspTab = tab;
+    if (!prefs.inspectorOpen) prefs.setInspector(true);
   }
 
   async function start() {
@@ -146,23 +166,50 @@
   const canStart = $derived(task && (task.status === "pendiente" || task.status === "fallida"));
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 {#if task}
   <div class="view">
+    <!-- cabecera de una línea: tarea, estado, lo que pasa ahora y acciones -->
     <header class="top">
       <div class="title">
-        <span class="eyebrow">{project.name}</span>
-        <div class="row">
-          <h1 class="ellipsis">{task.title}</h1>
-          <span class="pill phase ph-{taskPhase(task.status)}">
-            <PhaseDot phase={taskPhase(task.status)} size={12} />
-            {taskLabel(task.status, friendly)}
-          </span>
-        </div>
-        {#if task.goal}<p class="goal ellipsis" title={task.goal}>{task.goal}</p>{/if}
+        <PhaseDot phase={taskPhase(task.status)} size={18} />
+        <h1 class="ellipsis" title={task.goal ? `${task.title}\n\n${task.goal}` : task.title}>{task.title}</h1>
+        <span class="pill phase ph-{taskPhase(task.status)}">{taskLabel(task.status, friendly)}</span>
         {#if task.reference}
-          <span class="ref" title={task.reference}><Icon name="file" size={12} /> {task.reference.split(/[\\/]/).pop()}<span class="muted"> · referencia del equipo</span></span>
+          <span class="ref" title={`Documento de referencia del equipo:\n${task.reference}`}><Icon name="file" size={12} /><span class="ellipsis">{task.reference.split(/[\\/]/).pop()}</span></span>
         {/if}
       </div>
+
+      {#if run && current}
+        <div class="now ph-{stepPhase(current)}">
+          <Glyph kind={ROLES[current.role as RoleId]?.glyph ?? "orb"} phase={stepPhase(current)} size={22} badge={false} />
+          <strong>{roleName(current.role, friendly)}</strong>
+          <span class="ellipsis grow">
+            {#if current.status === "waiting"}
+              {friendly ? "El equipo terminó. Te toca revisar." : "Entrega lista · esperando tu decisión"}
+            {:else if lastAct?.lastAt}
+              {friendly ? lastAct.lastFriendly : lastAct.lastText}
+            {:else}
+              {friendly ? "Preparándose…" : "Iniciando agente…"}
+            {/if}
+          </span>
+          {#if current.status === "running"}<Pulse amp={rate} width={70} height={18} />{/if}
+          {#if !friendly}<span class="stat mono">{duration(run.startedAt, undefined, now)} · {usd(run.costUsd)}</span>{/if}
+        </div>
+      {:else if run}
+        <div class="now still ph-{run.status === 'aprobada' ? 'done' : run.status === 'fallida' ? 'returned' : 'queued'}">
+          <span class="ellipsis grow" title={run.error || ""}>
+            {#if run.status === "aprobada"}✓ {friendly ? "Cambios aplicados a tu proyecto" : `Fusionado en ${project.baseBranch}`}
+            {:else if run.status === "fallida"}{friendly ? "El equipo no pudo terminar" : `Falló: ${run.error}`}
+            {:else}{runLabel(run.status)}{/if}
+          </span>
+          {#if !friendly}<span class="stat mono">{usd(run.costUsd)}</span>{/if}
+        </div>
+      {:else}
+        <span class="grow"></span>
+      {/if}
+
       <div class="actions">
         {#if runs.length > 1}
           <select bind:value={runId} onchange={() => (follow = true)} aria-label="Intento">
@@ -175,99 +222,128 @@
         {#if canStart}
           <button class="btn primary" onclick={start}><Icon name="play" /> {task.status === "fallida" ? "Reintentar" : "Iniciar"}</button>
         {/if}
+        <button class="btn ghost icon" class:on={panelOpen} onclick={togglePanel} title={panelOpen ? "Plegar detalles" : "Mostrar detalles"} aria-label="Panel de detalles">
+          <Icon name="panel" />
+        </button>
       </div>
     </header>
 
-    {#if error}<p class="error-box" style="margin:0 20px 10px">{error}</p>{/if}
+    {#if error}<p class="error-box" style="margin:0 16px 8px">{error}</p>{/if}
 
-    <!-- banda en vivo: quién trabaja y qué hace ahora -->
-    {#if run && current}
-      <div class="live ph-{stepPhase(current)}">
-        <Glyph kind={ROLES[current.role as RoleId]?.glyph ?? "orb"} phase={stepPhase(current)} size={28} badge={false} />
-        <div class="grow live-text">
-          <strong>{roleName(current.role, friendly)}</strong>
-          <span class="ellipsis">
-            {#if current.status === "waiting"}
-              {friendly ? "El equipo terminó. Te toca revisar." : "Entrega lista · esperando tu decisión"}
-            {:else if lastAct?.lastAt}
-              {friendly ? lastAct.lastFriendly : lastAct.lastText}
-            {:else}
-              {friendly ? "Preparándose…" : "Iniciando agente…"}
-            {/if}
-          </span>
-        </div>
-        {#if current.status === "running"}
-          <Pulse amp={rate} width={140} height={26} />
-        {/if}
-        {#if !friendly}
-          <span class="stat mono">{duration(run.startedAt, undefined, now)}</span>
-          <span class="stat mono">{usd(run.costUsd)}</span>
-        {/if}
-      </div>
-    {:else if run}
-      <div class="live ph-{run.status === 'aprobada' ? 'done' : run.status === 'fallida' ? 'returned' : 'queued'} still">
-        <span class="grow">
-          {#if run.status === "aprobada"}✓ {friendly ? "Cambios aplicados a tu proyecto." : `Fusionado en ${project.baseBranch}.`}
-          {:else if run.status === "fallida"}{friendly ? "El equipo no pudo terminar. Mira qué pasó y vuelve a intentarlo." : `Falló: ${run.error}`}
-          {:else}{runLabel(run.status)}{/if}
-        </span>
-        {#if !friendly}<span class="stat mono">{usd(run.costUsd)}</span>{/if}
-      </div>
-    {/if}
-
-    <div class="work">
+    <div class="work" class:pinned={panelOpen && pinned}>
       <div class="canvas-wrap">
-        <FlowCanvas {steps} {lanes} {activity} {selectedId} {friendly} onselect={select} />
-        {#if !follow && current}
-          <button class="btn sm follow" onclick={() => (follow = true)}>Seguir al equipo</button>
-        {/if}
+        <FlowCanvas {steps} {lanes} {activity} {selectedId} {friendly} onselect={select} {run} onopen={openResult} />
+        <div class="floaters">
+          {#if !follow && current}
+            <button class="btn sm" onclick={() => (follow = true)}>Seguir al equipo</button>
+          {/if}
+          {#if needsYou && !panelOpen}
+            <button class="btn sm primary" onclick={() => prefs.setInspector(true)}>{friendly ? "Te toca decidir" : "Revisar y decidir"}</button>
+          {/if}
+        </div>
       </div>
-      <Inspector
-        {run}
-        step={selected}
-        {events}
-        {friendly}
-        {now}
-        onapprove={async () => { if (run) { await api.ApproveRun(run.id); await loadTask(); } }}
-        onreturn={async (f) => { if (run) { await api.ReturnRun(run.id, f); follow = true; await loadTask(); } }}
-        ondiscard={async () => { if (run) { await api.DiscardRun(run.id); await loadTask(); } }}
-        oncancel={async () => { if (run) await api.CancelRun(run.id); }}
-        onretry={start}
-      />
+
+      {#if panelOpen}
+        <div class="side" class:floating={!pinned}>
+          <Inspector
+            {run}
+            step={selected}
+            {events}
+            {friendly}
+            {now}
+            {pinned}
+            bind:tab={inspTab}
+            onpin={togglePin}
+            onclose={() => prefs.setInspector(false)}
+            onapprove={async () => { if (run) { await api.ApproveRun(run.id); await loadTask(); } }}
+            onreturn={async (f) => { if (run) { await api.ReturnRun(run.id, f); follow = true; await loadTask(); } }}
+            ondiscard={async () => { if (run) { await api.DiscardRun(run.id); await loadTask(); } }}
+            oncancel={async () => { if (run) await api.CancelRun(run.id); }}
+            onretry={start}
+          />
+        </div>
+      {:else}
+        <button class="rail" onclick={() => prefs.setInspector(true)} title="Mostrar detalles">
+          <Icon name="panel" size={15} />
+          <span>{friendly ? "Qué pasa" : "Detalles"}</span>
+          {#if needsYou}<span class="dot" aria-label="Te toca decidir"></span>{/if}
+        </button>
+      {/if}
     </div>
   </div>
 {/if}
 
 <style>
   .view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  .top { display: flex; align-items: flex-start; gap: 16px; padding: 18px 20px 12px; }
-  .title { flex: 1; min-width: 0; display: grid; gap: 3px; }
-  .title h1 { font-size: 20px; }
-  .goal { color: var(--text-2); font-size: 12.5px; max-width: 760px; }
-  .ref { display: inline-flex; align-items: center; gap: 5px; justify-self: start; font-size: 11.5px; color: var(--text-2); background: var(--surface-3); border-radius: 999px; padding: 2px 9px; margin-top: 2px; }
-  .actions { display: flex; gap: 8px; align-items: center; }
-  .actions select { width: auto; height: 32px; padding: 0 8px; }
 
-  .live {
-    margin: 0 20px 12px;
+  .top { display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 56px; }
+  .title { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 0 1 auto; max-width: 48%; }
+  .title h1 { font-size: 16.5px; min-width: 0; }
+  .title .pill { flex: none; }
+  .ref { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 170px; font-size: 11px; color: var(--text-2); background: var(--surface-3); border-radius: 999px; padding: 2px 8px; }
+
+  .now {
+    flex: 1 1 0;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 14px;
-    border-radius: var(--r-l);
-    background: color-mix(in srgb, var(--pc) 7%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--pc) 22%, var(--line));
+    gap: 9px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pc) 8%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--pc) 18%, var(--line));
+    font-size: 12.5px;
     animation: mc-enter .35s var(--ease-out);
-    min-height: 46px;
   }
-  .live.still { color: var(--pc); font-weight: 600; font-size: 12.5px; }
-  .live-text { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
-  .live-text strong { color: var(--pc); font-family: var(--font-head); flex: none; }
-  .live-text span { color: var(--text-2); font-size: 12.5px; }
+  .now strong { color: var(--pc); font-family: var(--font-head); flex: none; }
+  .now .grow { color: var(--text-2); min-width: 0; }
+  .now.still .grow { color: var(--pc); font-weight: 600; }
   .stat { font-size: 11px; color: var(--text-3); flex: none; }
 
-  .work { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 340px; }
+  .actions { display: flex; gap: 6px; align-items: center; flex: none; }
+  .actions select { width: auto; height: 32px; padding: 0 8px; }
+  .btn.icon { width: 32px; padding: 0; justify-content: center; }
+  .btn.icon.on { background: var(--surface-3); color: var(--text); }
+
+  .work { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .work.pinned { grid-template-columns: minmax(0, 1fr) 360px; }
   .canvas-wrap { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .canvas-wrap > :global(.canvas) { flex: 1; }
-  .follow { position: absolute; right: 16px; bottom: 16px; z-index: 5; box-shadow: var(--shadow); }
+  .floaters { position: absolute; right: 16px; bottom: 16px; z-index: 6; display: flex; gap: 8px; }
+  .floaters .btn { box-shadow: var(--shadow); }
+
+  .side { min-height: 0; min-width: 0; }
+  .side.floating {
+    position: absolute;
+    top: 8px;
+    right: 0;
+    bottom: 8px;
+    width: min(380px, 92%);
+    z-index: 8;
+    animation: panel-in .28s var(--ease-out);
+  }
+  @keyframes panel-in { from { transform: translateX(24px); opacity: 0; } }
+
+  .rail {
+    position: relative;
+    width: 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 0;
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text-3);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .rail:hover { color: var(--text); background: var(--surface-2); }
+  .rail span:not(.dot) { writing-mode: vertical-rl; letter-spacing: .04em; }
+  .rail .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); animation: mc-breathe 1.4s ease-in-out infinite; }
 </style>

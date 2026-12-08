@@ -10,19 +10,27 @@ import type {
   Step,
   Task,
 } from "../../bindings/missioncontrol/internal/store";
+import type { Status as PreviewStatus } from "../../bindings/missioncontrol/internal/preview";
+import type { Detection } from "../../bindings/missioncontrol/internal/projectx";
+import type { RepoInfo } from "../../bindings/missioncontrol";
 
-export type { MCEvent, Project, ProjectSummary, Run, Step, Task };
+export type { Detection, MCEvent, PreviewStatus, Project, ProjectSummary, RepoInfo, Run, Step, Task };
+export type PreviewLine = { key: string; text: string };
 export type Changed = { projectId: string; taskId: string; runId: string };
 
 type Bus = {
   onEvent: (fn: (e: MCEvent) => void) => () => void;
   onChanged: (fn: (c: Changed) => void) => () => void;
+  onPreview: (fn: (s: PreviewStatus) => void) => () => void;
+  onPreviewLine: (fn: (l: PreviewLine) => void) => () => void;
 };
 
 let impl: typeof Service = Service;
 let bus: Bus = {
   onEvent: (fn) => Events.On("mc:event", (ev: any) => fn(ev.data as MCEvent)),
   onChanged: (fn) => Events.On("mc:changed", (ev: any) => fn(ev.data as Changed)),
+  onPreview: (fn) => Events.On("mc:preview", (ev: any) => fn(ev.data as PreviewStatus)),
+  onPreviewLine: (fn) => Events.On("mc:preview-line", (ev: any) => fn(ev.data as PreviewLine)),
 };
 
 export let demo = false;
@@ -45,6 +53,10 @@ export const api: typeof Service = new Proxy({} as typeof Service, {
 export const onEvent = (fn: (e: MCEvent) => void) => bus.onEvent(fn);
 /** Escucha cambios de estado (proyectos/tareas/ejecuciones). */
 export const onChanged = (fn: (c: Changed) => void) => bus.onChanged(fn);
+/** Estado de lo que se levantó (proyecto o worktree de una ejecución). */
+export const onPreview = (fn: (s: PreviewStatus) => void) => bus.onPreview(fn);
+/** Línea nueva de salida de lo que se levantó. */
+export const onPreviewLine = (fn: (l: PreviewLine) => void) => bus.onPreviewLine(fn);
 
 /** Convierte un error de Wails en un mensaje legible. */
 export function errMsg(e: unknown): string {
@@ -82,6 +94,15 @@ export type Detail = {
   diffStat?: string;
   error?: string;
   note?: string;
+  merge?: {
+    repo: string;
+    branch: string;
+    commit: string;
+    work: string;
+    added: number;
+    deleted: number;
+    files: { path: string; status: string; added: number; deleted: number; binary: boolean }[];
+  };
 };
 
 export function detail(s: Step): Detail {

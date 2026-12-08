@@ -26,6 +26,26 @@
     }
   }
 
+  let detecting = $state(false);
+  let detected = $state("");
+  // Vuelve a mirar el repositorio (p. ej. después de que el equipo lo construyera).
+  async function detect() {
+    detecting = true;
+    try {
+      const d = await api.DetectCommands(project.id);
+      if (d.runCommand) p.runCommand = d.runCommand;
+      else if (d.static) p.runCommand = "";
+      if (d.testCommand && !p.testCommand) p.testCommand = d.testCommand;
+      detected = d.stack
+        ? `Detectado: ${d.stack}${d.static ? " · se servirá como sitio estático" : ""}${d.runCommand || d.static ? "" : " · no encontré cómo levantarlo"}`
+        : "No reconozco el tipo de proyecto; escribe el comando a mano.";
+    } catch (err) {
+      error = errMsg(err);
+    } finally {
+      detecting = false;
+    }
+  }
+
   async function remove() {
     try {
       await api.DeleteProject(project.id);
@@ -46,6 +66,13 @@
     <label class="field">Comando de pruebas
       <input class="mono" bind:value={p.testCommand} placeholder="npm test · go test ./... · pytest" />
       <span class="hint">Vacío = sin carril de pruebas. Se ejecuta en el worktree tras cada entrega del programador.</span>
+    </label>
+    <label class="field">Comando para levantarlo
+      <div class="row">
+        <input class="mono" bind:value={p.runCommand} placeholder="Automático · npm run dev · go run . · python app.py" />
+        <button type="button" class="btn" onclick={detect} disabled={detecting}>Detectar</button>
+      </div>
+      <span class="hint">{detected || "Vacío = Mission Control lo deduce de los archivos del proyecto (e instala dependencias si faltan)."}</span>
     </label>
 
     <fieldset>
