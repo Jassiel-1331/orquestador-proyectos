@@ -11,12 +11,26 @@ Presentación: [Mission Control — Presentación final](https://claude.ai/artif
 | 1:30–2:00 | 4 · AI log | Qué hizo la IA, qué decidió la persona, qué corregimos |
 | 2:00–4:00 | 5 · Demo | En vivo (abajo) |
 
+## Proyecto de ejemplo ya preparado
+
+**Pomodoro (demo)** en `C:\proyectos\pomodoro-demo` (sitio estático, pruebas con `node --test`),
+construido por el equipo real de agentes:
+
+| Tarea | Estado | Para qué sirve en la demo |
+|---|---|---|
+| Construir la primera versión | Aprobada y fusionada | Plan B: lienzo completo y resultado |
+| Descanso largo y aviso sonoro | Aprobada y fusionada | Plan B y `git log` |
+| Resumen del día | **En revisión** (delegada desde Claude Code por MCP) | Paso 3: probar y aprobar en vivo. **No la apruebes antes de la presentación** |
+
+Si se aprueba por error, crea otra en revisión desde Claude Code (con la app abierta):
+*"Con mission-control, crea en 'Pomodoro (demo)' una tarea con start=true: …"*. Tarda ~5 minutos.
+
 ## Antes de empezar (10 minutos antes)
 
-- [ ] `bin\missioncontrol.exe` compilado desde `main` y abierto; Claude Code con sesión iniciada (`claude --version`).
-- [ ] Un proyecto de ejemplo con una **tarea ya aprobada** (plan B) y otra **en revisión**.
+- [ ] `bin\missioncontrol.exe` compilado desde `main` y abierto **una sola vez** (una segunda instancia no tiene servidor MCP); Claude Code con sesión iniciada (`claude --version`).
+- [ ] "Resumen del día" sigue en revisión.
 - [ ] Carpeta vacía para "Empezar desde cero" (p. ej. `C:\demo\tareas`).
-- [ ] Terminal abierta en el proyecto de ejemplo para `git log`.
+- [ ] Terminal abierta en `C:\proyectos\pomodoro-demo` para `git log`.
 - [ ] Claude Code con el MCP registrado: `claude mcp add --transport http mission-control http://127.0.0.1:47821/mcp`.
 - [ ] Modo demo listo por si falla todo: `cd frontend; npm run dev` y abrir `http://localhost:5173/?demo`.
 - [ ] Wi-Fi probado; notificaciones silenciadas; zoom del sistema al 100 %.
@@ -30,15 +44,15 @@ Presentación: [Mission Control — Presentación final](https://claude.ai/artif
 2. **0:20 · Equipo en vivo.** En la tarea: carriles por rol, feed de acciones del programador,
    subagentes bajo su tarjeta, decisiones en los enlaces (si fallan pruebas, vuelve). No
    esperar a que termine: es una tarea de varios minutos.
-3. **1:00 · Probar y aprobar** (en la tarea que ya está en revisión). "Probar esta versión" →
+3. **1:00 · Probar y aprobar** (en "Resumen del día", que está en revisión). "Probar esta versión" →
    se abre en el navegador. Volver y **Aprobar**: el nodo de resultado muestra rama, commit y
    archivos +/−; "Ver en el navegador".
 4. **1:30 · Git.** En la terminal:
    ```powershell
    git log --format="%h %an | %s" -4
    ```
-   Señalar el commit de **Mission Control · agente programador** y la fusión firmada por la
-   persona. Opcional: `git log -1 --format=%B HEAD^2` para ver los trailers.
+   en `C:\proyectos\pomodoro-demo`. Señalar el commit de **Mission Control · agente
+   programador** y la fusión firmada por la persona. Opcional: `git log -1 --format=%B HEAD^2` para ver los trailers.
 5. **1:45 · MCP.** En Claude Code: *"Usa mission-control para listar mis proyectos y dime el
    estado de la última tarea"* (o `create_task` con `start: true` y ver cómo aparece en la app).
 
