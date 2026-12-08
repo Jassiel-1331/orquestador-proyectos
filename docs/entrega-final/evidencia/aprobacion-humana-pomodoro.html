@@ -1,0 +1,36 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Evidencia aprobación humana</title><style>
+body{margin:0;background:#12161F;font-family:"Segoe UI",system-ui,sans-serif;color:#E6E8EC}
+.wrap{padding:36px 44px}
+h1{font-size:24px;margin:0 0 4px;color:#F7F6F2}
+.sub{font-size:14px;color:#9AA3B2;margin-bottom:22px}
+pre{margin:0;background:#0B0E14;border-radius:12px;padding:22px 26px;font:14px/1.55 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;color:#C9D1DC}
+.cmd{color:#E8A33D;font-weight:600}.ok{color:#4FC08D}.agent{color:#7CC4F5}.note{color:#6B7486}
+</style></head><body><div class="wrap">
+<h1>Evidencia · La IA construye, la persona decide</h1>
+<div class="sub">Proyecto de ejemplo «Pomodoro (demo)» construido con Mission Control · salida real de git · 7 de diciembre de 2026</div>
+<pre>
+<span class="cmd">$ git log --format="%h  %an  %ad | %s" --date=format:"%Y-%m-%d %H:%M"</span>
+<span class="ok">019e220  Einer Mosquera</span>  2026-12-07 21:06 | Mission Control: Descanso largo y aviso sonoro
+<span class="agent">9f2611b  Mission Control · agente programador</span>  2026-12-07 21:06 | feat: Descanso largo y aviso sonoro
+<span class="ok">69218ff  Einer Mosquera</span>  2026-12-07 21:00 | Mission Control: Construir la primera versión
+<span class="agent">eeb4ad3  Mission Control · agente programador</span>  2026-12-07 21:00 | feat: Construir la primera versión
+87788ae  Einer Mosquera  2026-12-07 20:58 | Inicio del proyecto (Mission Control)
+
+<span class="cmd">$ git log -1 --format=%B 019e220</span>   <span class="note"># fusión aprobada por la persona en la app</span>
+Mission Control: Descanso largo y aviso sonoro
+
+Revisado y aprobado por una persona en Mission Control.
+
+Task: 1c2b52cb-f70d-47f0-b289-af244ef200f0
+Run: 7ca8adcd-41a3-465c-b42a-b5cce9c5cced
+Attempt: 1
+<span class="ok">Approved-by: Einer Mosquera</span>
+
+<span class="cmd">$ git log -1 --format=%B 9f2611b | tail -7</span>   <span class="note"># trabajo del equipo de agentes</span>
+<span class="agent">Agent: Mission Control · programador</span>
+<span class="agent">Agent-Roles: planificador, programador, pruebas, revisor</span>
+Task: 1c2b52cb-f70d-47f0-b289-af244ef200f0
+Run: 7ca8adcd-41a3-465c-b42a-b5cce9c5cced
+Attempt: 1
+Co-Authored-By: Claude &lt;noreply@anthropic.com&gt;
+</pre></div></body></html>
