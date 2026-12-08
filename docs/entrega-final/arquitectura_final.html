@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Arquitectura final · Mission Control</title>
+<style>
+  html, body { margin: 0; background: #ffffff; }
+  svg { display: block; font-family: "Segoe UI", system-ui, sans-serif; }
+  .t  { font-size: 20px; font-weight: 700; fill: #0f172a; }
+  .s  { font-size: 14px; fill: #475569; }
+  .it { font-size: 16px; font-weight: 600; fill: #0f172a; }
+  .is { font-size: 12.5px; fill: #64748b; }
+  .lb { font-size: 14px; font-weight: 600; fill: #1e293b; }
+  .ln { stroke: #334155; stroke-width: 2.2; fill: none; }
+  .nb { font-size: 13px; font-weight: 700; fill: #fff; }
+  .chip { font-size: 14px; font-weight: 600; }
+  .new { font-size: 11px; font-weight: 700; fill: #b45309; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+    </marker>
+    <g id="n"><circle r="13" fill="#2563eb"/></g>
+  </defs>
+  <rect width="1600" height="1000" fill="#fff"/>
+
+  <text x="50" y="62" style="font-size:30px;font-weight:700;fill:#0f172a">Mission Control — Arquitectura final</text>
+  <text x="50" y="92" style="font-size:16px;fill:#64748b">Un equipo de agentes con roles trabaja en un worktree por intento; la persona prueba, decide y firma la fusión.</text>
+
+  <!-- ===== Desarrollador ===== -->
+  <g transform="translate(110,300)">
+    <circle cx="0" cy="-34" r="24" fill="#e0e7ff" stroke="#3730a3" stroke-width="2.5"/>
+    <path d="M-42,48 Q-42,-2 0,-2 Q42,-2 42,48 z" fill="#e0e7ff" stroke="#3730a3" stroke-width="2.5"/>
+  </g>
+  <text x="110" y="380" text-anchor="middle" class="t">Desarrollador</text>
+
+  <!-- ===== Cliente MCP ===== -->
+  <rect x="30" y="560" width="200" height="100" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <text x="130" y="596" text-anchor="middle" class="it">Cliente MCP</text>
+  <text x="130" y="616" text-anchor="middle" class="is">Claude Code · Claude Desktop</text>
+  <text x="130" y="644" text-anchor="middle" class="new">NUEVO</text>
+
+  <!-- ===== Mission Control ===== -->
+  <rect x="300" y="125" width="560" height="690" rx="18" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
+  <text x="580" y="162" text-anchor="middle" class="t" style="fill:#1d4ed8">Mission Control</text>
+  <text x="580" y="184" text-anchor="middle" class="s">app de escritorio local · Wails v3</text>
+
+  <rect x="325" y="200" width="510" height="76" rx="12" fill="#fff" stroke="#93c5fd" stroke-width="1.5"/>
+  <rect x="347" y="222" width="36" height="25" rx="4" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+  <line x1="358" y1="256" x2="372" y2="256" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="402" y="232" class="it">Interfaz · Svelte 5</text>
+  <text x="402" y="254" class="is">carriles por rol en vivo, subagentes, inspector, nodo de resultado</text>
+
+  <rect x="325" y="286" width="510" height="76" rx="12" fill="#fff" stroke="#93c5fd" stroke-width="1.5"/>
+  <path d="M350,312 L380,312 M350,324 L380,324 M350,336 L370,336" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="402" y="318" class="it">Servicio · MissionService</text>
+  <text x="402" y="340" class="is">métodos enlazados a la interfaz y eventos mc:event / mc:changed</text>
+
+  <rect x="325" y="372" width="510" height="132" rx="12" fill="#fff" stroke="#93c5fd" stroke-width="1.5"/>
+  <circle cx="365" cy="404" r="14" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="5 3.4"/>
+  <circle cx="365" cy="404" r="5.5" fill="#2563eb"/>
+  <text x="402" y="404" class="it">Equipo de agentes · runner</text>
+  <text x="402" y="426" class="is">orquesta roles, reintentos automáticos y la compuerta humana</text>
+  <g class="chip" style="font-size:12px">
+    <rect x="345" y="448" width="92" height="30" rx="15" fill="#f1f5f9" stroke="#94a3b8"/><text x="391" y="468" text-anchor="middle" fill="#334155">planificador</text>
+    <rect x="447" y="448" width="92" height="30" rx="15" fill="#f1f5f9" stroke="#94a3b8"/><text x="493" y="468" text-anchor="middle" fill="#334155">programador</text>
+    <rect x="549" y="448" width="72" height="30" rx="15" fill="#f1f5f9" stroke="#94a3b8"/><text x="585" y="468" text-anchor="middle" fill="#334155">pruebas</text>
+    <rect x="631" y="448" width="72" height="30" rx="15" fill="#f1f5f9" stroke="#94a3b8"/><text x="667" y="468" text-anchor="middle" fill="#334155">revisor</text>
+    <rect x="713" y="448" width="104" height="30" rx="15" fill="#ede9fe" stroke="#8b5cf6"/><text x="765" y="468" text-anchor="middle" fill="#5b21b6">tú decides</text>
+  </g>
+  <text x="815" y="404" text-anchor="end" class="new">NUEVO</text>
+
+  <rect x="325" y="514" width="250" height="96" rx="12" fill="#fff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="345" y="544" class="it">Servidor MCP</text>
+  <text x="345" y="566" class="is">127.0.0.1:47821 · 5 herramientas</text>
+  <text x="345" y="586" class="is">sin aprobar ni fusionar</text>
+  <text x="555" y="544" text-anchor="end" class="new">NUEVO</text>
+
+  <rect x="585" y="514" width="250" height="96" rx="12" fill="#fff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="605" y="544" class="it">Vista previa</text>
+  <text x="605" y="566" class="is">detecta el stack, instala y levanta</text>
+  <text x="605" y="586" class="is">el proyecto o un intento</text>
+  <text x="815" y="544" text-anchor="end" class="new">NUEVO</text>
+
+  <rect x="325" y="620" width="250" height="96" rx="12" fill="#fff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="345" y="650" class="it">Preparar repositorio</text>
+  <text x="345" y="672" class="is">git init, .gitignore, commit inicial</text>
+  <text x="345" y="692" class="is">o proyecto nuevo desde un prompt</text>
+  <text x="555" y="650" text-anchor="end" class="new">NUEVO</text>
+
+  <rect x="585" y="620" width="250" height="96" rx="12" fill="#fff" stroke="#93c5fd" stroke-width="1.5"/>
+  <ellipse cx="620" cy="652" rx="15" ry="5.5" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+  <path d="M605,652 L605,674 A15,5.5 0 0 0 635,674 L635,652" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="650" y="656" class="it">Historial · SQLite</text>
+  <text x="650" y="678" class="is">proyectos, tareas, intentos,</text>
+  <text x="650" y="696" class="is">pasos y eventos (append-only)</text>
+
+  <text x="580" y="770" text-anchor="middle" class="is">Go: internal/{runner, claude, gitx, projectx, preview, mcpserver, store, procx}</text>
+
+  <!-- ===== Claude Code ===== -->
+  <rect x="1000" y="150" width="330" height="140" rx="18" fill="#f0fdf4" stroke="#059669" stroke-width="2.5"/>
+  <rect x="1024" y="190" width="40" height="32" rx="7" fill="none" stroke="#059669" stroke-width="2.5"/>
+  <circle cx="1037" cy="206" r="3.5" fill="#059669"/><circle cx="1051" cy="206" r="3.5" fill="#059669"/>
+  <line x1="1044" y1="190" x2="1044" y2="180" stroke="#059669" stroke-width="2.5"/><circle cx="1044" cy="177" r="3" fill="#059669"/>
+  <text x="1080" y="198" class="t" style="font-size:19px">Claude Code × rol</text>
+  <text x="1080" y="220" class="s">un proceso headless por paso</text>
+  <text x="1080" y="242" class="is">plan y revisión: solo lectura</text>
+  <text x="1080" y="260" class="is">programador: edita · subagentes (Task)</text>
+
+  <!-- ===== Nube ===== -->
+  <path transform="translate(1470,220) scale(1.15) translate(-1470,-220)" d="M1410,253 Q1386,253 1386,231 Q1386,207 1412,207 Q1418,177 1450,177 Q1480,177 1490,199 Q1520,193 1530,219 Q1556,223 1552,243 Q1548,257 1526,253 Z"
+        fill="#f8fafc" stroke="#64748b" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <text x="1470" y="225" text-anchor="middle" class="it">Modelos Claude</text>
+  <text x="1470" y="243" text-anchor="middle" class="is">Anthropic · nube</text>
+
+  <!-- ===== Repositorio ===== -->
+  <rect x="1000" y="400" width="330" height="140" rx="18" fill="#f0fdf4" stroke="#059669" stroke-width="2.5"/>
+  <circle cx="1034" cy="444" r="5" fill="#059669"/><circle cx="1034" cy="484" r="5" fill="#059669"/><circle cx="1060" cy="458" r="5" fill="#059669"/>
+  <line x1="1034" y1="449" x2="1034" y2="479" stroke="#059669" stroke-width="2.5"/>
+  <path d="M1060,463 Q1060,478 1038,482" fill="none" stroke="#059669" stroke-width="2.5"/>
+  <text x="1080" y="448" class="t" style="font-size:19px">Repositorio Git</text>
+  <text x="1080" y="470" class="s">worktree por intento</text>
+  <text x="1080" y="492" class="is">commit del agente con trailers</text>
+  <text x="1080" y="510" class="is">fusión firmada por la persona</text>
+
+  <!-- ===== Navegador ===== -->
+  <rect x="1000" y="620" width="330" height="110" rx="18" fill="#f0fdf4" stroke="#059669" stroke-width="2.5"/>
+  <rect x="1022" y="650" width="44" height="34" rx="5" fill="none" stroke="#059669" stroke-width="2.5"/>
+  <line x1="1022" y1="660" x2="1066" y2="660" stroke="#059669" stroke-width="2.5"/>
+  <text x="1080" y="668" class="t" style="font-size:19px">Navegador</text>
+  <text x="1080" y="690" class="s">la app levantada en localhost</text>
+
+  <!-- ===== Flechas ===== -->
+  <line x1="160" y1="262" x2="321" y2="262" class="ln" marker-end="url(#a)"/>
+  <use href="#n" x="176" y="234"/><text x="176" y="239" text-anchor="middle" class="nb">1</text>
+  <text x="196" y="240" class="lb">define tareas</text>
+
+  <line x1="321" y1="318" x2="160" y2="318" class="ln" marker-end="url(#a)"/>
+  <use href="#n" x="176" y="346"/><text x="176" y="351" text-anchor="middle" class="nb">6</text>
+  <text x="196" y="352" class="lb">prueba y decide</text>
+
+  <path d="M230,600 L290,600 L290,562 L321,562" class="ln" marker-end="url(#a)" stroke-dasharray="7 5"/>
+  <text x="236" y="590" class="lb" style="font-size:12.5px">delega</text>
+
+  <line x1="839" y1="412" x2="996" y2="278" class="ln" marker-end="url(#a)"/>
+  <use href="#n" x="930" y="372"/><text x="930" y="377" text-anchor="middle" class="nb">2</text>
+  <text x="950" y="378" class="lb">lanza cada rol</text>
+
+  <line x1="996" y1="196" x2="839" y2="300" class="ln" marker-end="url(#a)" stroke-dasharray="7 5"/>
+  <text x="866" y="292" class="lb" style="fill:#475569;font-weight:500;font-size:12.5px">stream-json</text><text x="866" y="308" class="lb" style="fill:#475569;font-weight:500;font-size:12.5px">en vivo</text>
+
+  <line x1="1165" y1="290" x2="1165" y2="396" class="ln" marker-end="url(#a)"/>
+  <use href="#n" x="1188" y="342"/><text x="1188" y="347" text-anchor="middle" class="nb">3</text>
+  <text x="1208" y="348" class="lb">escribe código</text>
+
+  <line x1="835" y1="446" x2="996" y2="446" class="ln" marker-end="url(#a)"/>
+  <use href="#n" x="866" y="426"/><text x="866" y="431" text-anchor="middle" class="nb">4</text>
+  <text x="884" y="432" class="lb">prueba, diff</text>
+
+  <line x1="835" y1="496" x2="996" y2="496" class="ln" marker-end="url(#a)"/>
+  <use href="#n" x="866" y="476"/><text x="866" y="481" text-anchor="middle" class="nb">7</text>
+  <text x="884" y="482" class="lb">fusiona</text>
+
+  <path d="M835,562 L950,562 L950,675 L996,675" class="ln" marker-end="url(#a)"/>
+  <use href="#n" x="900" y="600"/><text x="900" y="605" text-anchor="middle" class="nb">5</text>
+  <text x="874" y="634" class="lb">levanta</text>
+  <line x1="1330" y1="220" x2="1378" y2="220" class="ln" marker-end="url(#a)" stroke="#64748b"/>
+
+  <!-- ===== Flujo de cada intento ===== -->
+  <line x1="50" y1="835" x2="1550" y2="835" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="50" y="884" class="lb" style="font-size:17px">Cada intento:</text>
+  <g class="chip">
+    <rect x="190" y="858" width="130" height="40" rx="20" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="255" y="884" text-anchor="middle" fill="#334155">Pendiente</text>
+    <rect x="360" y="858" width="140" height="40" rx="20" fill="#e0f2fe" stroke="#0ea5e9" stroke-width="1.5"/>
+    <text x="430" y="884" text-anchor="middle" fill="#075985">Planificador</text>
+    <rect x="540" y="858" width="140" height="40" rx="20" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+    <text x="610" y="884" text-anchor="middle" fill="#1d4ed8">Programador</text>
+    <rect x="720" y="858" width="120" height="40" rx="20" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="780" y="884" text-anchor="middle" fill="#92400e">Pruebas</text>
+    <rect x="880" y="858" width="120" height="40" rx="20" fill="#fce7f3" stroke="#ec4899" stroke-width="1.5"/>
+    <text x="940" y="884" text-anchor="middle" fill="#9d174d">Revisor</text>
+    <rect x="1040" y="858" width="170" height="40" rx="20" fill="#ede9fe" stroke="#8b5cf6" stroke-width="1.5"/>
+    <text x="1125" y="884" text-anchor="middle" fill="#5b21b6">Revisión humana</text>
+    <rect x="1250" y="858" width="130" height="40" rx="20" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="1315" y="884" text-anchor="middle" fill="#166534">Fusionada</text>
+  </g>
+  <line x1="322" y1="878" x2="356" y2="878" class="ln" marker-end="url(#a)"/>
+  <line x1="502" y1="878" x2="536" y2="878" class="ln" marker-end="url(#a)"/>
+  <line x1="682" y1="878" x2="716" y2="878" class="ln" marker-end="url(#a)"/>
+  <line x1="842" y1="878" x2="876" y2="878" class="ln" marker-end="url(#a)"/>
+  <line x1="1002" y1="878" x2="1036" y2="878" class="ln" marker-end="url(#a)"/>
+  <line x1="1212" y1="878" x2="1246" y2="878" class="ln" marker-end="url(#a)"/>
+  <path d="M780,900 L780,934 L600,934 L600,902" fill="none" stroke="#dc2626" stroke-width="2.2" marker-end="url(#r)"/>
+  <path d="M940,900 L940,934 L780,934" fill="none" stroke="#dc2626" stroke-width="2.2"/>
+  <text x="870" y="954" text-anchor="middle" style="font-size:13px;font-weight:600;fill:#dc2626">fallan o piden cambios: corrige solo (máx. N veces)</text>
+  <path d="M1125,900 L1125,976 L650,976 L650,902" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#r)"/>
+  <text x="1135" y="964" style="font-size:13px;font-weight:600;fill:#dc2626">o la persona la devuelve con comentarios</text>
+
+  <g style="font-size:13px;fill:#475569">
+    <rect x="1395" y="866" width="22" height="14" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/><text x="1424" y="878">propio</text>
+    <rect x="1395" y="890" width="22" height="14" rx="4" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/><text x="1424" y="902">local existente</text>
+    <rect x="1395" y="914" width="22" height="14" rx="4" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/><text x="1424" y="926">nube / externo</text>
+  </g>
+</svg>
+</body>
+</html>
