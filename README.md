@@ -29,6 +29,15 @@ Planificador → Programador → Pruebas → Revisor → Tú
   Claude lo lee junto con el repositorio (solo lectura) y propone una o varias tareas con objetivo
   y criterios; el documento queda como referencia que el equipo consulta (`--add-dir`).
   Los archivos de Word hay que guardarlos antes como PDF.
+- **Proyectos sin preparar nada a mano**: al registrar una carpeta que aún no es un repositorio git
+  (o no tiene commits), Mission Control hace `git init`, crea un `.gitignore` básico (sin
+  `node_modules` ni `.env`) y el commit inicial. También puedes **empezar desde cero**: describes
+  qué quieres construir, se crea la carpeta con su repositorio y la primera tarea para el equipo.
+- **Levantar el proyecto**: detecta el tipo de proyecto (Node/Vite/Next, Go, Python, Rust, .NET o
+  HTML estático), incluso dentro de una subcarpeta; instala dependencias si faltan, arranca el
+  servidor de desarrollo, muestra la salida y la URL para abrirla en el navegador. En una entrega
+  pendiente de revisión, «Probar esta versión» levanta la copia del equipo antes de aprobarla.
+  El comando se puede fijar en Ajustes.
 - **Modo sencillo**: lenguaje llano, sin detalles técnicos (costos, herramientas, ramas).
 - **Tema claro/oscuro** y `prefers-reduced-motion`. Fuentes incluidas (sin red).
 
@@ -54,6 +63,8 @@ internal/store          SQLite: proyectos, tareas, ejecuciones, pasos del equipo
 internal/runner         el equipo: worktree → plan → programación → pruebas → revisión → tú
 internal/claude         adaptador de Claude Code: argumentos y parseo del stream
 internal/gitx           operaciones git (worktree, diff, merge)
+internal/projectx       detección del tipo de proyecto y preparación del repositorio (git init, commit inicial)
+internal/preview        levantar el proyecto o un worktree: proceso, salida y URL
 internal/procx          procesos sin consola y cancelación del árbol de procesos
 frontend/src            interfaz: flow/ (carriles, tarjetas, inspector), lib/ (figuras, roles, api)
 docs/                   charter, investigación y propuestas de arquitectura
