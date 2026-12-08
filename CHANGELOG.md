@@ -4,7 +4,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 semántico. Los enlaces apuntan a issues y PRs de
 [Jassiel-1331/orquestador-proyectos](https://github.com/Jassiel-1331/orquestador-proyectos).
 
-## [1.0.0] — entrega final
+## [1.0.0] — 2026-12-08 (entrega final)
 
 ### Añadido
 - **Servidor MCP** (`list_projects`, `list_tasks`, `create_task`, `start_task`, `task_status`)
@@ -15,6 +15,12 @@ semántico. Los enlaces apuntan a issues y PRs de
   `Approved-by`. ([#9](https://github.com/Jassiel-1331/orquestador-proyectos/issues/9), [#17](https://github.com/Jassiel-1331/orquestador-proyectos/pull/17))
 - **Specs** (`specs/`), diagrama de arquitectura final, AI Development Log, `CLAUDE.md` y
   skills del proyecto. ([#10](https://github.com/Jassiel-1331/orquestador-proyectos/issues/10)–[#13](https://github.com/Jassiel-1331/orquestador-proyectos/issues/13))
+- README con la autoría y el reparto persona / agente; capturas de evidencia.
+  ([#22](https://github.com/Jassiel-1331/orquestador-proyectos/pull/22), [#24](https://github.com/Jassiel-1331/orquestador-proyectos/pull/24))
+
+### Eliminado
+- Maqueta de referencia `docs/referencias/MVP_PREVIEW.html`, que no forma parte de la entrega.
+  ([#25](https://github.com/Jassiel-1331/orquestador-proyectos/issues/25))
 
 ## [0.4.0] — 2026-12-07
 

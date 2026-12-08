@@ -32,7 +32,7 @@ Si se aprueba por error, crea otra en revisión desde Claude Code (con la app ab
 - [ ] Carpeta vacía para "Empezar desde cero" (p. ej. `C:\demo\tareas`).
 - [ ] Terminal abierta en `C:\proyectos\pomodoro-demo` para `git log`.
 - [ ] Claude Code con el MCP registrado: `claude mcp add --transport http mission-control http://127.0.0.1:47821/mcp`.
-- [ ] Modo demo listo por si falla todo: `cd frontend; npm run dev` y abrir `http://localhost:5173/?demo`.
+- [ ] Modo demo listo por si falla todo: `cd frontend; npm run dev` y abrir `http://localhost:9245/?demo`.
 - [ ] Wi-Fi probado; notificaciones silenciadas; zoom del sistema al 100 %.
 
 ## Demo en vivo (2:00)
@@ -60,7 +60,7 @@ Si se aprueba por error, crea otra en revisión desde Claude Code (con la app ab
 
 - **Claude tarda o no hay red:** saltar el paso 1 y mostrar la tarea ya aprobada (lienzo
   completo, nodo de resultado, "Ver en el navegador") y el `git log`.
-- **La app no abre:** modo demo (`http://localhost:5173/?demo`): flujo completo con agentes
+- **La app no abre:** modo demo (`http://localhost:9245/?demo`): flujo completo con agentes
   simulados, subagentes, aprobación y resultado.
 - **Se acaba el tiempo:** cerrar con el paso 4 (git log): es la evidencia de "la IA construye,
   la persona decide".

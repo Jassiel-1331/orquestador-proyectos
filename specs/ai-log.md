@@ -41,6 +41,7 @@ decisiones irreversibles fuera de lo pedido (p. ej. nunca desactivó proteccione
 | 7 dic | "Solo dice finalizado… no sabes qué pasó" | Nodo de resultado: rama, commit, archivos +/−, botón para abrir en el navegador | Que el botón aparezca al final, cuando está aprobado | Intentos aprobados mostraban "el worktree ya no existe" → diff desde la fusión (`merge^2`) |
 | 7 dic | Alinear con la rúbrica sin desviarse | Plan de entregables; issues #1–#14, CI en GitHub Actions, PRs, convención humano/agente | Prioridad: rúbrica antes que funcionalidades nuevas; fecha objetivo 14 dic | — |
 | 7 dic | "Haz el flujo completo que falta" | Fusiones con CI verde; commits del agente identificables (#9); servidor MCP (#8); specs, CHANGELOG, diagrama final, CLAUDE.md y skills | Autorizó al agente a fusionar los PRs con CI verde | — |
+| 8 dic | Cerrar la entrega ajustada a lo que pide la guía, sin extras | Autoría en el README, capturas de evidencia, CHANGELOG 1.0.0; quitó una maqueta de referencia que no era parte de la entrega | Su nombre en el README y en la portada; el trabajo del agente sigue marcado como del agente | Puerto del modo demo en el guion (5173 → 9245) |
 
 ## Incidentes y cómo se resolvieron
 
@@ -62,8 +63,8 @@ decisiones irreversibles fuera de lo pedido (p. ej. nunca desactivó proteccione
   agentes que se autoevalúan → roles separados y pruebas ejecutadas por la app; autoría
   confusa → trailers y autor del agente.
 
-## Métricas (7 dic)
+## Métricas (8 dic)
 
 - ~5.100 líneas de Go y ~4.200 de Svelte/TypeScript.
 - 20 pruebas Go (2 end-to-end con Claude real); CI en cada PR.
-- Issues #1–#14; PRs #15–#18 y siguientes.
+- Issues #1–#14, #21, #23 y #25; PRs #15–#24 y #26.
