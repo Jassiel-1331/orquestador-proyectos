@@ -15,6 +15,18 @@ Planificador → Programador → Pruebas → Revisor → Tú
 - **Revisor** (opcional): lee el diff frente a la tarea y aprueba o pide cambios concretos.
 - **Tú**: revisas al final y decides: aprobar y fusionar, devolver con comentarios o descartar.
 
+![Arquitectura final](docs/entrega-final/arquitectura_final.png)
+
+## Documentación
+
+| | |
+|---|---|
+| [specs/](specs/README.md) | Outcome, arquitectura, reglas de negocio, API, criterios de aceptación, modelo de datos y AI Development Log |
+| [CHANGELOG.md](CHANGELOG.md) | Historial de versiones |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Flujo issue → rama → PR → CI y convención de commits humano/agente |
+| [CLAUDE.md](CLAUDE.md) y [.claude/skills](.claude/skills) | Contexto y tareas recurrentes para agentes |
+| [docs/](docs) | Charter, investigación, entrega previa y entrega final |
+
 ## Interfaz
 
 - **Carriles (swimlanes)**: una fila por rol y una columna por paso, en orden. Los traspasos se
