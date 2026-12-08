@@ -66,6 +66,8 @@ internal/gitx           operaciones git (worktree, diff, merge)
 internal/projectx       detección del tipo de proyecto y preparación del repositorio (git init, commit inicial)
 internal/preview        levantar el proyecto o un worktree: proceso, salida y URL
 internal/procx          procesos sin consola y cancelación del árbol de procesos
+internal/mcpserver      servidor MCP (Streamable HTTP en 127.0.0.1) y puente stdio `missioncontrol mcp`
+mcp.go                  conecta el servidor MCP con MissionService
 frontend/src            interfaz: flow/ (carriles, tarjetas, inspector), lib/ (figuras, roles, api)
 docs/                   charter, investigación y propuestas de arquitectura
 ```
@@ -86,6 +88,36 @@ $env:MC_E2E='1'; go test ./internal/runner -run TestEndToEnd -v   # equipo real 
 
 Los datos se guardan en `%APPDATA%\MissionControl` (base de datos y worktrees).
 Se puede cambiar con la variable `MISSIONCONTROL_DATA`.
+
+## Servidor MCP
+
+Mientras la app está abierta, expone un servidor MCP en `http://127.0.0.1:47821/mcp` (solo
+loopback; cambia la dirección con `MC_MCP_ADDR`). Desde Claude Code u otro cliente MCP se
+pueden consultar proyectos y delegar tareas al equipo, y lo que se pide aparece en vivo en
+el lienzo de la app.
+
+| Herramienta | Qué hace |
+|---|---|
+| `list_projects` | Proyectos con su repositorio, rama base y tareas por estado |
+| `list_tasks` | Tareas de un proyecto y su estado |
+| `create_task` | Crea una tarea; con `start: true` el equipo empieza en un worktree aislado |
+| `start_task` | Pone al equipo a trabajar en una tarea (un intento nuevo) |
+| `task_status` | Último intento: rol en curso, pasos y si espera a una persona |
+
+Aprobar y fusionar **no** se expone: esa decisión es siempre de una persona en la app.
+
+Registrarlo en Claude Code (elige una):
+
+```powershell
+claude mcp add --transport http mission-control http://127.0.0.1:47821/mcp
+```
+
+```powershell
+claude mcp add mission-control -- "C:\ruta\a\missioncontrol.exe" mcp
+```
+
+La segunda usa stdio: `missioncontrol.exe mcp` reenvía cada mensaje a la app abierta (si no
+lo está, responde con un error que lo explica). Sirve también para Claude Desktop.
 
 ## Límites actuales
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"missioncontrol/internal/mcpserver"
 	"missioncontrol/internal/preview"
 	"missioncontrol/internal/runner"
 	"missioncontrol/internal/store"
@@ -17,6 +18,9 @@ import (
 var assets embed.FS
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		os.Exit(runMCPBridge())
+	}
 	dir := dataDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		log.Fatal(err)
@@ -34,11 +38,20 @@ func main() {
 	}
 	repairBaseBranches(st)
 
+	svc := &MissionService{st: st, run: rn, prev: prev}
+	// Servidor MCP local: Claude Code u otro cliente puede consultar y delegar tareas.
+	stopMCP := func() {}
+	if stop, err := mcpserver.New(mcpBackend{svc}).Listen(mcpserver.Addr()); err != nil {
+		log.Printf("servidor MCP desactivado: %v", err)
+	} else {
+		stopMCP = stop
+	}
+
 	app := application.New(application.Options{
 		Name:        "Mission Control",
 		Description: "Orquestador local de proyectos con agentes de IA",
 		Services: []application.Service{
-			application.NewService(&MissionService{st: st, run: rn, prev: prev}),
+			application.NewService(svc),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -48,6 +61,7 @@ func main() {
 		},
 		// Al cerrar, detener lo que se levantó y los agentes en curso (quedan como canceladas).
 		OnShutdown: func() {
+			stopMCP()
 			prev.StopAll()
 			rn.Shutdown()
 		},
