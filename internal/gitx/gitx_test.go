@@ -91,8 +91,16 @@ func TestMergeResult(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(wt, "a.txt"), []byte("uno\nDOS\ntres\n"), 0o644)
 	os.WriteFile(filepath.Join(wt, "b.txt"), []byte("nuevo\n"), 0o644)
-	if err := CommitAll(ctx, wt, "trabajo"); err != nil {
+	if err := CommitAllAs(ctx, wt, AgentIdentity, "trabajo\n\nAgent: Mission Control · programador\nTask: t1\nAttempt: 1\n"); err != nil {
 		t.Fatal(err)
+	}
+	// El autor es el agente; el committer, la persona configurada en git.
+	if who := strings.TrimSpace(git("-C", wt, "log", "-1", "--format=%an <%ae>|%cn")); who != AgentIdentity.String()+"|T" {
+		t.Fatalf("autor|committer del trabajo: %q", who)
+	}
+	tr, err := Trailers(ctx, wt, "HEAD")
+	if err != nil || tr["Agent"] != "Mission Control · programador" || tr["Task"] != "t1" || tr["Attempt"] != "1" {
+		t.Fatalf("trailers: %v %v", tr, err)
 	}
 	files, err := FileStats(ctx, wt, base, "HEAD")
 	if err != nil || len(files) != 2 {
@@ -109,6 +117,9 @@ func TestMergeResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	merge := git("rev-parse", "HEAD")
+	if who := git("log", "-1", "--format=%an", merge); who != "T" {
+		t.Fatalf("la fusión debe firmarla la persona: %q", who)
+	}
 	RemoveWorktree(ctx, repo, wt, "mc/x", true)
 	diff, err := DiffRange(ctx, repo, base, merge+"^2")
 	if err != nil || !strings.Contains(diff, "+tres") || !strings.Contains(diff, "b.txt") {

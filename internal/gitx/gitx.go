@@ -84,6 +84,14 @@ func identityArgs(ctx context.Context, repo string) []string {
 	return args
 }
 
+// UserName devuelve el nombre configurado en git para repo ("Mission Control" si falta).
+func UserName(ctx context.Context, repo string) string {
+	if n, _ := run(ctx, repo, "config", "user.name"); n != "" {
+		return n
+	}
+	return "Mission Control"
+}
+
 // CommitEverything confirma todos los archivos (respetando .gitignore). Se usa para
 // el commit inicial de un repositorio que Mission Control prepara.
 func CommitEverything(ctx context.Context, repo, message string) error {
@@ -258,16 +266,54 @@ func Diff(ctx context.Context, wt, base string) (string, error) {
 	return out, err
 }
 
+// Identity es un autor de commits de git.
+type Identity struct {
+	Name  string
+	Email string
+}
+
+func (i Identity) String() string { return i.Name + " <" + i.Email + ">" }
+
+// AgentIdentity firma los commits con el trabajo del equipo de agentes, para que en el
+// historial se distingan de los de la persona (que firma la fusión al aprobar).
+var AgentIdentity = Identity{Name: "Mission Control · agente programador", Email: "agente@missioncontrol.local"}
+
 // CommitAll confirma los cambios pendientes del worktree (si hay).
 func CommitAll(ctx context.Context, wt, message string) error {
+	return CommitAllAs(ctx, wt, Identity{}, message)
+}
+
+// CommitAllAs confirma los cambios pendientes del worktree con author como autor.
+// El committer sigue siendo la identidad configurada en git (o una genérica si falta).
+// Con author vacío, autor y committer son la identidad configurada.
+func CommitAllAs(ctx context.Context, wt string, author Identity, message string) error {
 	if err := stageAll(ctx, wt); err != nil {
 		return err
 	}
 	if st, _ := run(ctx, wt, "status", "--porcelain"); st == "" {
 		return nil
 	}
-	_, err := run(ctx, wt, "commit", "-m", message)
+	args := append(identityArgs(ctx, wt), "commit", "-q", "-m", message)
+	if author.Name != "" {
+		args = append(args, "--author", author.String())
+	}
+	_, err := run(ctx, wt, args...)
 	return err
+}
+
+// Trailers devuelve los trailers (Clave: valor) del mensaje del commit ref.
+func Trailers(ctx context.Context, repo, ref string) (map[string]string, error) {
+	out, err := run(ctx, repo, "log", "-1", "--format=%(trailers:only,unfold)", ref)
+	if err != nil {
+		return nil, err
+	}
+	t := map[string]string{}
+	for _, l := range strings.Split(out, "\n") {
+		if k, v, ok := strings.Cut(l, ":"); ok {
+			t[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		}
+	}
+	return t, nil
 }
 
 // Merge fusiona branch en la rama base del repositorio principal.
@@ -287,7 +333,8 @@ func Merge(ctx context.Context, repo, base, branch, message string) error {
 	if st, _ := run(ctx, repo, "status", "--porcelain", "--untracked-files=no"); st != "" {
 		return fmt.Errorf("el repositorio tiene cambios sin confirmar; confírmalos o guárdalos antes de fusionar")
 	}
-	if _, err := run(ctx, repo, "merge", "--no-ff", "-m", message, branch); err != nil {
+	args := append(identityArgs(ctx, repo), "merge", "--no-ff", "-m", message, branch)
+	if _, err := run(ctx, repo, args...); err != nil {
 		run(ctx, repo, "merge", "--abort")
 		return fmt.Errorf("conflicto al fusionar; se canceló la fusión: %w", err)
 	}

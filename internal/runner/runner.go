@@ -336,8 +336,8 @@ func (r *Runner) Approve(runID string) error {
 	if err != nil {
 		return err
 	}
-	msg := "Mission Control: " + task.Title
-	if err := gitx.CommitAll(ctx, run.WorktreePath, msg); err != nil {
+	// El trabajo lo firma el agente; la fusión, la persona que aprueba (ver commits.go).
+	if err := gitx.CommitAllAs(ctx, run.WorktreePath, gitx.AgentIdentity, agentCommitMessage(task, run, proj)); err != nil {
 		return fmt.Errorf("no se pudo confirmar el trabajo del equipo: %w", err)
 	}
 	// Lo que entra en el repositorio, antes de que desaparezca el worktree.
@@ -348,6 +348,7 @@ func (r *Runner) Approve(runID string) error {
 		m.Added += f.Added
 		m.Deleted += f.Deleted
 	}
+	msg := mergeMessage(task, run, gitx.UserName(ctx, proj.RepoPath))
 	if err := gitx.Merge(ctx, proj.RepoPath, proj.BaseBranch, run.Branch, msg); err != nil {
 		return err
 	}
@@ -420,7 +421,7 @@ func (r *Runner) Diff(runID string) (string, error) {
 				if merge == "" {
 					// Aprobada con una versión anterior: se busca la fusión por su mensaje.
 					task, _ := r.st.GetTask(run.TaskID)
-					merge, _ = gitx.FindMerge(ctx, proj.RepoPath, "Mission Control: "+task.Title)
+					merge, _ = gitx.FindMerge(ctx, proj.RepoPath, mergeSubject(task))
 				}
 				if merge != "" {
 					return gitx.DiffRange(ctx, proj.RepoPath, run.BaseCommit, merge+"^2")
