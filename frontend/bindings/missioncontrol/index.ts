@@ -6,7 +6,8 @@ export {
     MissionService
 };
 
-export type {
+export {
+    NewProjectResult,
     RepoInfo,
     SystemStatus
 } from "./models.js";

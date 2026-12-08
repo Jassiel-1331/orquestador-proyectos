@@ -7,6 +7,7 @@
   import PhaseDot from "./lib/PhaseDot.svelte";
   import { prefs } from "./lib/prefs.svelte";
   import { ROLES, roleName, taskLabel, taskPhase, type RoleId } from "./lib/roles";
+  import RunPanel from "./lib/RunPanel.svelte";
 
   let {
     project,
@@ -82,6 +83,11 @@
   </main>
 
   <aside class="side">
+    <section class="card run">
+      <h3 class="eyebrow">{friendly ? "Ver tu proyecto" : "Levantar el proyecto"}</h3>
+      {#key project.id}<RunPanel projectId={project.id} {friendly} />{/key}
+    </section>
+
     <section class="card team">
       <h3 class="eyebrow">{friendly ? "Tu equipo" : "Equipo"}</h3>
       <ol>
@@ -112,6 +118,8 @@
           <dd class="mono">{project.baseBranch || "—"}</dd>
           <dt><Icon name="terminal" size={13} /> Pruebas</dt>
           <dd class="mono">{project.testCommand || "sin comando (no hay carril de pruebas)"}</dd>
+          <dt><Icon name="play" size={13} /> Levantar</dt>
+          <dd class="mono">{project.runCommand || "detección automática"}</dd>
           <dt><Icon name="spark" size={13} /> Modelo</dt>
           <dd class="mono">{project.model || "el del CLI"}</dd>
         </dl>

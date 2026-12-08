@@ -1,15 +1,20 @@
 // Backend simulado para diseñar la interfaz sin Wails (solo en `vite dev` con ?demo).
 // Reproduce el flujo real del equipo: planificar → programar → probar → revisar → tú,
 // con devoluciones automáticas. No se incluye en la compilación de producción.
-import type { Changed, MCEvent, Project, ProjectSummary, Run, Step, Task } from "./api";
+import type { Changed, MCEvent, PreviewLine, PreviewStatus, Project, ProjectSummary, Run, Step, Task } from "./api";
 
 type Listener<T> = (v: T) => void;
 const evL = new Set<Listener<MCEvent>>();
 const chL = new Set<Listener<Changed>>();
+const psL = new Set<Listener<PreviewStatus>>();
+const plL = new Set<Listener<PreviewLine>>();
+const previews = new Map<string, PreviewStatus>();
 
 export const bus = {
   onEvent: (fn: Listener<MCEvent>) => (evL.add(fn), () => evL.delete(fn)),
   onChanged: (fn: Listener<Changed>) => (chL.add(fn), () => chL.delete(fn)),
+  onPreview: (fn: Listener<PreviewStatus>) => (psL.add(fn), () => psL.delete(fn)),
+  onPreviewLine: (fn: Listener<PreviewLine>) => (plL.add(fn), () => plL.delete(fn)),
 };
 
 let clock = 0; // desfase del reloj virtual para la historia precargada
@@ -42,7 +47,7 @@ function setTask(tid: string, status: string) {
 type Op =
   | { wait: number }
   | { open: string; title: string; reason?: string; from?: string }
-  | { tool: string; summary: string; input?: any }
+  | { tool: string; summary: string; input?: any; inner?: string[] }
   | { say: string }
   | { close: string; summary: string; detail?: any; cost?: number; turns?: number }
   | { handoff: string; back?: boolean }
@@ -57,7 +62,13 @@ function firstPass(withPlan: boolean): Op[] {
       { handoff: "Tarea → planificador" },
       { open: "plan", title: "Plan" },
       { wait: 700 }, { tool: "Glob", summary: "Glob · src/**/*.svelte" },
-      { wait: 900 }, { tool: "Read", summary: "Read · src/routes/settings/+page.svelte" },
+      { wait: 600 }, { tool: "Task", summary: "Task · Mapa de componentes y rutas",
+        input: { description: "Mapa de componentes y rutas", subagent_type: "Explore" },
+        inner: ["Glob · src/routes/**", "Read · src/routes/+layout.svelte", "Grep · import .* from", "Read · src/lib/stores.ts"] },
+      { wait: 300 }, { tool: "Task", summary: "Task · Estilos y variables de tema",
+        input: { description: "Estilos y variables de tema", subagent_type: "Explore" },
+        inner: ["Grep · --color-", "Read · src/app.css", "Grep · prefers-color-scheme"] },
+      { wait: 1900 }, { tool: "Read", summary: "Read · src/routes/settings/+page.svelte" },
       { wait: 800 }, { tool: "Grep", summary: "Grep · prefers-color-scheme" },
       { wait: 900 }, { tool: "Read", summary: "Read · src/app.css" },
       { wait: 700 }, { tool: "StructuredOutput", summary: "StructuredOutput" },
@@ -74,7 +85,9 @@ function firstPass(withPlan: boolean): Op[] {
     { wait: 800 }, { say: "Voy a crear el módulo de tema y luego el componente." },
     { wait: 900 }, { tool: "Read", summary: "Read · src/app.css" },
     { wait: 1000 }, { tool: "Write", summary: "Write · src/lib/theme.ts", input: { file_path: "C:\\repo\\src\\lib\\theme.ts" } },
-    { wait: 1100 }, { tool: "Task", summary: "Task · Buscar usos de colores fijos en componentes" },
+    { wait: 1100 }, { tool: "Task", summary: "Task · Buscar colores fijos en componentes",
+      input: { description: "Buscar colores fijos en componentes", subagent_type: "general-purpose" },
+      inner: ["Grep · #[0-9a-f]{6}", "Read · src/components/Header.svelte", "Read · src/components/Card.svelte"] },
     { wait: 1400 }, { tool: "Write", summary: "Write · src/components/ThemeToggle.svelte", input: { file_path: "C:\\repo\\src\\components\\ThemeToggle.svelte" } },
     { wait: 1000 }, { tool: "Edit", summary: "Edit · src/routes/settings/+page.svelte", input: { file_path: "C:\\repo\\src\\routes\\settings\\+page.svelte" } },
     { wait: 800 },
@@ -156,9 +169,30 @@ async function play(run: Run, ops: Op[], instant: boolean) {
       run.stage = op.open;
       emit(run, cur.id, "agent.started", "Agente iniciado · claude-sonnet", { model: "sonnet" });
     } else if ("tool" in op && cur) {
-      const type = op.tool === "Task" ? "agent.delegated" : "tool.started";
-      emit(run, cur.id, type, op.summary, { tool: op.tool, input: JSON.stringify(op.input ?? {}) });
-      emit(run, cur.id, "tool.finished", "Herramienta completada", { isError: false });
+      const tid = "tu_" + id();
+      if (op.tool === "Task") {
+        // Subagente: corre en paralelo con sus propias acciones y termina más tarde.
+        emit(run, cur.id, "agent.delegated", op.summary, { tool: "Task", toolUseId: tid, input: JSON.stringify(op.input ?? {}) });
+        const step = cur;
+        const inner = op.inner ?? [];
+        const finish = () => emit(run, step.id, "tool.finished", "Subagente terminó", { toolUseId: tid, isError: false });
+        if (instant) {
+          inner.forEach((s) => emit(run, step.id, "tool.started", s, { tool: s.split(" ")[0], toolUseId: "tu_" + id(), parentToolUseId: tid }));
+          finish();
+        } else {
+          inner.forEach((s, i) =>
+            setTimeout(() => {
+              emit(run, step.id, "tool.started", s, { tool: s.split(" ")[0], toolUseId: "tu_" + id(), parentToolUseId: tid });
+              changed(run);
+            }, 700 + i * 900)
+          );
+          setTimeout(() => { finish(); changed(run); }, 900 + inner.length * 900);
+        }
+      } else {
+        emit(run, cur.id, "tool.started", op.summary, { tool: op.tool, toolUseId: tid, input: JSON.stringify(op.input ?? {}) });
+        if (instant) emit(run, cur.id, "tool.finished", "Herramienta completada", { toolUseId: tid, isError: false });
+        else setTimeout(() => emit(run, cur!.id, "tool.finished", "Herramienta completada", { toolUseId: tid, isError: false }), 450);
+      }
     } else if ("say" in op && cur) {
       emit(run, cur.id, "agent.message", op.say, { text: op.say });
     } else if ("close" in op && cur) {
@@ -189,7 +223,7 @@ async function play(run: Run, ops: Op[], instant: boolean) {
 // ---------- datos iniciales ----------
 function mkProject(name: string, opts: Partial<Project>): Project {
   const p = { id: id(), name, repoPath: `C:\\proyectos\\${name}`, baseBranch: "main", testCommand: "npm test", usePlanner: true, useReviewer: true,
-    maxFixes: 2, model: "", createdAt: now(), ...opts } as Project;
+    maxFixes: 2, model: "", runCommand: "", createdAt: now(), ...opts } as Project;
   projects.push(p);
   return p;
 }
@@ -222,7 +256,9 @@ play(rDone, scenario(web, false), true).then(() => {
   rDone.status = "aprobada";
   rDone.finishedAt = now();
   const h = steps.find((s) => s.runId === rDone.id && s.status === "waiting")!;
-  h.status = "ok"; h.summary = "Aprobado y fusionado"; h.finishedAt = now();
+  h.status = "ok"; h.summary = "Aprobado y fusionado en main"; h.finishedAt = now();
+  h.detail = { ...((h.detail as any) ?? {}), merge: demoMerge(rDone) };
+  rDone.mergeCommit = "7d9b9a6c41e2";
   setTask(tDone.id, "completada");
 });
 clock = -20 * 60_000;
@@ -273,7 +309,12 @@ const later = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredCl
 export const service = {
   Status: () => later({ claudeFound: true, claudeVersion: "2.3.0 (Claude Code) · demo", activeRuns: 1, dataDir: "" }),
   PickFolder: () => later("C:\\proyectos\\nuevo-repo"),
-  InspectRepo: (path: string) => later({ root: path, branch: "main", name: path.split("\\").pop() ?? "repo" }),
+  // La demo finge una carpeta sin git con una app de Vite dentro, para ver el aviso de preparación.
+  InspectRepo: (path: string) =>
+    later({
+      root: path, branch: "", name: path.split("\\").pop() ?? "repo", isRepo: false, hasCommits: false,
+      detected: { stack: "React · Vite", dir: "web", testCommand: "", runCommand: "cd web && npm run dev", installCommand: "npm install --prefix web", packageManager: "npm", static: false, empty: false },
+    }),
   ListProjects: () =>
     later(
       projects.map((p) => {
@@ -285,8 +326,8 @@ export const service = {
       })
     ),
   GetProject: (pid: string) => later(projects.find((p) => p.id === pid)!),
-  CreateProject: (name: string, path: string, baseBranch: string, testCommand: string) =>
-    later(mkProject(name || "nuevo-repo", { repoPath: path, baseBranch: baseBranch || "main", testCommand })),
+  CreateProject: (name: string, path: string, baseBranch: string, testCommand: string, runCommand: string) =>
+    later(mkProject(name || "nuevo-repo", { repoPath: path, baseBranch: baseBranch || "main", testCommand, runCommand })),
   UpdateProject: (p: Project) => {
     Object.assign(projects.find((x) => x.id === p.id)!, p);
     return later(undefined);
@@ -350,7 +391,8 @@ export const service = {
   ApproveRun: (rid: string) => {
     const r = runs.find((x) => x.id === rid)!;
     const h = steps.find((s) => s.runId === rid && s.status === "waiting");
-    if (h) Object.assign(h, { status: "ok", summary: "Aprobado y fusionado", finishedAt: now() });
+    if (h) Object.assign(h, { status: "ok", summary: "Aprobado y fusionado en main", finishedAt: now(), detail: { ...((h.detail as any) ?? {}), merge: demoMerge(r) } });
+    r.mergeCommit = (demoMerge(r) as any).commit;
     r.status = "aprobada";
     setTask(r.taskId, "completada");
     emit(r, h?.id ?? "", "run.approved", "Entrega aprobada y fusionada en main");
@@ -390,4 +432,78 @@ export const service = {
     return later(r);
   },
   GetDiff: () => later(DIFF),
+
+  // ---------- levantar el proyecto (simulado: imita a Vite arrancando) ----------
+  GetPreview: (key: string) => later(previews.get(key) ?? { key, dir: "", command: "", state: "stopped", url: "", lines: [], error: "", startedAt: "" }),
+  StartPreview: (pid: string, rid: string) => {
+    const key = rid || pid;
+    const p = projects.find((x) => x.id === pid)!;
+    const st: PreviewStatus = { key, dir: p.repoPath, command: "npm install --prefix cineapp && cd cineapp && npm run dev", state: "starting", url: "", lines: [], error: "", startedAt: now() };
+    previews.set(key, st);
+    const port = 5173 + previews.size - 1;
+    const script = [
+      "$ " + st.command,
+      "added 142 packages, and audited 143 packages in 9s",
+      "found 0 vulnerabilities",
+      "> cineapp@0.0.0 dev",
+      "> vite",
+      `  VITE v5.4.10  ready in 412 ms`,
+      `  ➜  Local:   http://localhost:${port}/`,
+      "  ➜  Network: use --host to expose",
+    ];
+    script.forEach((text, i) =>
+      setTimeout(() => {
+        if (previews.get(key) !== st || st.state === "stopped") return;
+        (st.lines ??= []).push(text);
+        plL.forEach((f) => f({ key, text }));
+        if (text.includes("Local:")) {
+          st.state = "running";
+          st.url = `http://localhost:${port}/`;
+          psL.forEach((f) => f(structuredClone(st)));
+        }
+      }, 300 + i * (i < 2 ? 900 : 250))
+    );
+    return later(st);
+  },
+  StopPreview: (key: string) => {
+    const st = previews.get(key);
+    if (st) {
+      st.state = "stopped";
+      psL.forEach((f) => f(structuredClone(st)));
+    }
+    return later(undefined);
+  },
+  OpenURL: (url: string) => (window.open(url, "_blank"), later(undefined)),
+  DetectCommands: () => later({ stack: "React · Vite", dir: "cineapp", testCommand: "", runCommand: "cd cineapp && npm run dev", installCommand: "", packageManager: "npm", static: false, empty: false }),
+  PickParentFolder: () => later("C:\\proyectos"),
+  DefaultProjectsDir: () => later("C:\\proyectos"),
+  CreateNewProject: (parent: string, name: string, description: string, start: boolean) => {
+    const p = mkProject(name, { repoPath: `${parent}\\${name}`, baseBranch: "main", testCommand: "" });
+    let taskId = "";
+    if (description.trim()) {
+      const t = mkTask(p, "Construir la primera versión", description);
+      taskId = t.id;
+      if (start) service.StartTask(t.id);
+    }
+    return later({ project: p, taskId });
+  },
 };
+
+// Resultado simulado de una fusión (lo que el backend guarda al aprobar).
+function demoMerge(r: Run) {
+  const p = projects.find((x) => x.id === r.projectId)!;
+  return {
+    repo: p.repoPath,
+    branch: p.baseBranch,
+    commit: "7d9b9a6c41e2",
+    work: "3f2a1b0c9d8e",
+    added: 148,
+    deleted: 9,
+    files: [
+      { path: "src/lib/theme.ts", status: "A", added: 52, deleted: 0, binary: false },
+      { path: "src/components/ThemeToggle.svelte", status: "A", added: 71, deleted: 0, binary: false },
+      { path: "src/routes/settings/+page.svelte", status: "M", added: 18, deleted: 6, binary: false },
+      { path: "src/main.ts", status: "M", added: 7, deleted: 3, binary: false },
+    ],
+  };
+}

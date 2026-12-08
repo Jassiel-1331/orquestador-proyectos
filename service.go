@@ -11,7 +11,9 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"missioncontrol/internal/gitx"
+	"missioncontrol/internal/preview"
 	"missioncontrol/internal/procx"
+	"missioncontrol/internal/projectx"
 	"missioncontrol/internal/runner"
 	"missioncontrol/internal/store"
 )
@@ -19,8 +21,9 @@ import (
 // MissionService es la fachada que expone el núcleo a la interfaz (puente Wails).
 // Mantiene la lógica en los paquetes internos; aquí solo se valida y delega.
 type MissionService struct {
-	st  *store.Store
-	run *runner.Runner
+	st   *store.Store
+	run  *runner.Runner
+	prev *preview.Manager
 }
 
 // wailsEmitter publica los cambios del núcleo como eventos de Wails.
@@ -35,6 +38,18 @@ func (wailsEmitter) Event(e store.Event) {
 func (wailsEmitter) Changed(projectID, taskID, runID string) {
 	if app := application.Get(); app != nil {
 		app.Event.Emit("mc:changed", map[string]string{"projectId": projectID, "taskId": taskID, "runId": runID})
+	}
+}
+
+func (wailsEmitter) PreviewStatus(s preview.Status) {
+	if app := application.Get(); app != nil {
+		app.Event.Emit("mc:preview", s)
+	}
+}
+
+func (wailsEmitter) PreviewLine(l preview.Line) {
+	if app := application.Get(); app != nil {
+		app.Event.Emit("mc:preview-line", l)
 	}
 }
 
@@ -57,30 +72,55 @@ func (s *MissionService) Status() SystemStatus {
 
 // ---------- proyectos ----------
 
+// RepoInfo resume una carpeta candidata a proyecto: su estado git y lo que se deduce
+// de sus archivos (tipo de proyecto, cómo probarlo y cómo levantarlo).
 type RepoInfo struct {
-	Root   string `json:"root"`
-	Branch string `json:"branch"`
-	Name   string `json:"name"`
+	Root       string             `json:"root"`
+	Branch     string             `json:"branch"`
+	Name       string             `json:"name"`
+	IsRepo     bool               `json:"isRepo"`     // false: Mission Control hará git init
+	HasCommits bool               `json:"hasCommits"` // false: Mission Control hará el commit inicial
+	Detected   projectx.Detection `json:"detected"`
 }
 
 // PickFolder abre el selector de carpetas del sistema.
 func (s *MissionService) PickFolder() (string, error) {
 	return application.Get().Dialog.OpenFile().
-		SetTitle("Selecciona el repositorio del proyecto").
+		SetTitle("Selecciona la carpeta del proyecto").
 		CanChooseDirectories(true).CanChooseFiles(false).
 		PromptForSingleSelection()
 }
 
-// InspectRepo valida que la carpeta sea un repositorio git y sugiere valores.
+// PickParentFolder elige dónde crear un proyecto nuevo.
+func (s *MissionService) PickParentFolder() (string, error) {
+	return application.Get().Dialog.OpenFile().
+		SetTitle("¿Dónde quieres crear el proyecto?").
+		CanChooseDirectories(true).CanChooseFiles(false).CanCreateDirectories(true).
+		PromptForSingleSelection()
+}
+
+// InspectRepo analiza la carpeta sin modificarla: si es (o no) un repositorio git,
+// su rama y lo que se detecta del proyecto. No falla si aún no es un repositorio.
 func (s *MissionService) InspectRepo(path string) (RepoInfo, error) {
-	ctx := context.Background()
-	root, err := gitx.TopLevel(ctx, path)
+	st, err := projectx.Inspect(context.Background(), path)
 	if err != nil {
 		return RepoInfo{}, err
 	}
-	root = filepath.Clean(root)
-	branch, _ := gitx.CurrentBranch(ctx, root)
-	return RepoInfo{Root: root, Branch: branch, Name: filepath.Base(root)}, nil
+	return RepoInfo{
+		Root: st.Root, Branch: st.Branch, Name: filepath.Base(st.Root),
+		IsRepo: st.IsRepo, HasCommits: st.HasCommits,
+		Detected: projectx.Detect(st.Root),
+	}, nil
+}
+
+// DefaultProjectsDir sugiere dónde crear proyectos nuevos: junto al último registrado,
+// o en la carpeta personal.
+func (s *MissionService) DefaultProjectsDir() string {
+	if ps, _ := s.st.ListProjects(); len(ps) > 0 {
+		return filepath.Dir(ps[len(ps)-1].RepoPath)
+	}
+	home, _ := os.UserHomeDir()
+	return home
 }
 
 func (s *MissionService) ListProjects() ([]store.ProjectSummary, error) {
@@ -93,25 +133,28 @@ func (s *MissionService) ListProjects() ([]store.ProjectSummary, error) {
 
 func (s *MissionService) GetProject(id string) (store.Project, error) { return s.st.GetProject(id) }
 
-func (s *MissionService) CreateProject(name, path, baseBranch, testCommand string) (store.Project, error) {
-	info, err := s.InspectRepo(path)
+// CreateProject registra una carpeta existente. Si aún no es un repositorio git, o no
+// tiene commits, la prepara (git init, .gitignore básico y commit inicial).
+func (s *MissionService) CreateProject(name, path, baseBranch, testCommand, runCommand string) (store.Project, error) {
+	st, err := projectx.Prepare(context.Background(), path)
 	if err != nil {
 		return store.Project{}, err
 	}
 	p := store.Project{
 		Name:        strings.TrimSpace(name),
-		RepoPath:    info.Root,
+		RepoPath:    st.Root,
 		BaseBranch:  strings.TrimSpace(baseBranch),
 		TestCommand: strings.TrimSpace(testCommand),
+		RunCommand:  strings.TrimSpace(runCommand),
 		UsePlanner:  true,
 		UseReviewer: true,
 		MaxFixes:    2,
 	}
 	if p.Name == "" {
-		p.Name = info.Name
+		p.Name = filepath.Base(st.Root)
 	}
 	if p.BaseBranch == "" || p.BaseBranch == "HEAD" {
-		p.BaseBranch = info.Branch
+		p.BaseBranch = st.Branch
 	}
 	if err := gitx.ValidateBaseBranch(context.Background(), p.RepoPath, p.BaseBranch); err != nil {
 		return store.Project{}, err
@@ -123,6 +166,57 @@ func (s *MissionService) CreateProject(name, path, baseBranch, testCommand strin
 		return store.Project{}, err
 	}
 	return p, nil
+}
+
+// NewProjectResult es lo que devuelve CreateNewProject.
+type NewProjectResult struct {
+	Project store.Project `json:"project"`
+	TaskID  string        `json:"taskId"` // primera tarea creada a partir de la descripción ("" si no hubo)
+}
+
+// CreateNewProject crea un proyecto desde cero: carpeta parent\name con un README,
+// repositorio git con commit inicial y, si hay descripción, una primera tarea para que
+// el equipo construya la base. Con start=true el equipo empieza en el acto.
+func (s *MissionService) CreateNewProject(parent, name, description string, start bool) (NewProjectResult, error) {
+	description = strings.TrimSpace(description)
+	st, err := projectx.Scaffold(context.Background(), strings.TrimSpace(parent), name, description)
+	if err != nil {
+		return NewProjectResult{}, err
+	}
+	p, err := s.CreateProject(name, st.Root, st.Branch, "", "")
+	if err != nil {
+		return NewProjectResult{}, err
+	}
+	res := NewProjectResult{Project: p}
+	if description == "" {
+		return res, nil
+	}
+	t, err := s.CreateTask(p.ID, "Construir la primera versión",
+		description+"\n\nEs un proyecto nuevo: crea la estructura desde cero en la raíz del repositorio. "+
+			"No puedes ejecutar instaladores ni generadores (npm create, npm install…): escribe tú los archivos, "+
+			"incluido el de dependencias (p. ej. package.json). Explica en el README cómo instalarlo y levantarlo.",
+		"- El proyecto se instala y arranca con un solo comando de desarrollo (p. ej. npm run dev).\n- Cumple lo descrito en el objetivo.\n- El README explica cómo levantarlo.",
+		"")
+	if err != nil {
+		return res, err
+	}
+	res.TaskID = t.ID
+	if start {
+		if _, err := s.run.StartTask(t.ID); err != nil {
+			return res, err
+		}
+	}
+	return res, nil
+}
+
+// DetectCommands vuelve a analizar el repositorio del proyecto (p. ej. después de que
+// el equipo lo haya construido) y sugiere cómo probarlo y levantarlo.
+func (s *MissionService) DetectCommands(projectID string) (projectx.Detection, error) {
+	p, err := s.st.GetProject(projectID)
+	if err != nil {
+		return projectx.Detection{}, err
+	}
+	return projectx.Detect(p.RepoPath), nil
 }
 
 // UpdateProject guarda nombre, rama, pruebas y la configuración del equipo.
@@ -139,6 +233,7 @@ func (s *MissionService) UpdateProject(p store.Project) error {
 	}
 	p.BaseBranch = strings.TrimSpace(p.BaseBranch)
 	p.TestCommand = strings.TrimSpace(p.TestCommand)
+	p.RunCommand = strings.TrimSpace(p.RunCommand)
 	p.Model = strings.TrimSpace(p.Model)
 	if p.MaxFixes < 0 {
 		p.MaxFixes = 0
@@ -159,6 +254,7 @@ func (s *MissionService) DeleteProject(id string) error {
 			return errors.New("el proyecto tiene ejecuciones en curso")
 		}
 	}
+	s.prev.Stop(id)
 	return s.st.DeleteProject(id)
 }
 
@@ -248,13 +344,77 @@ func (s *MissionService) ListSteps(runID string) ([]store.Step, error) {
 	}
 	return st, err
 }
-func (s *MissionService) CancelRun(runID string) error  { return s.run.Cancel(runID) }
-func (s *MissionService) ApproveRun(runID string) error { return s.run.Approve(runID) }
-func (s *MissionService) DiscardRun(runID string) error { return s.run.Discard(runID) }
+func (s *MissionService) CancelRun(runID string) error { return s.run.Cancel(runID) }
+
+// ApproveRun y DiscardRun detienen antes la vista previa del worktree: en Windows un
+// servidor en marcha bloquea sus archivos y no se podría borrar.
+func (s *MissionService) ApproveRun(runID string) error {
+	s.prev.Stop(runID)
+	return s.run.Approve(runID)
+}
+func (s *MissionService) DiscardRun(runID string) error {
+	s.prev.Stop(runID)
+	return s.run.Discard(runID)
+}
 func (s *MissionService) ReturnRun(runID, feedback string) (store.Run, error) {
 	return s.run.ReturnRun(runID, feedback)
 }
 func (s *MissionService) GetDiff(runID string) (string, error) { return s.run.Diff(runID) }
+
+// ---------- levantar el proyecto ----------
+
+// StartPreview levanta el proyecto para verlo funcionar. Sin runID usa el repositorio
+// principal; con runID, el worktree de esa ejecución (para probar antes de aprobar).
+// El comando sale de los ajustes o, si están vacíos, de la detección automática; si
+// faltan dependencias (p. ej. node_modules) se instalan primero.
+func (s *MissionService) StartPreview(projectID, runID string) (preview.Status, error) {
+	p, err := s.st.GetProject(projectID)
+	if err != nil {
+		return preview.Status{}, err
+	}
+	key, dir := projectID, p.RepoPath
+	if runID != "" {
+		r, err := s.st.GetRun(runID)
+		if err != nil {
+			return preview.Status{}, err
+		}
+		if fi, err := os.Stat(r.WorktreePath); err != nil || !fi.IsDir() {
+			return preview.Status{}, errors.New("la copia de trabajo de esta ejecución ya no existe")
+		}
+		key, dir = runID, r.WorktreePath
+	}
+	det := projectx.Detect(dir)
+	command := p.RunCommand
+	if command == "" {
+		command = det.RunCommand
+	}
+	static := command == "" && det.Static
+	if static && det.Dir != "" {
+		dir = filepath.Join(dir, det.Dir)
+	}
+	if det.PackageManager != "" {
+		// Que las dependencias instaladas nunca entren en el diff del equipo.
+		gitx.ExcludeLocally(context.Background(), dir, "node_modules/")
+	}
+	if command != "" && det.InstallCommand != "" {
+		command = det.InstallCommand + " && " + command
+	}
+	return s.prev.Start(key, dir, command, static)
+}
+
+// StopPreview detiene lo que se levantó con StartPreview (key = proyecto o ejecución).
+func (s *MissionService) StopPreview(key string) { s.prev.Stop(key) }
+
+// GetPreview devuelve el estado y la salida reciente de una vista previa.
+func (s *MissionService) GetPreview(key string) preview.Status { return s.prev.Get(key) }
+
+// OpenURL abre una dirección en el navegador predeterminado.
+func (s *MissionService) OpenURL(url string) error {
+	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+		return errors.New("solo se pueden abrir direcciones http(s)")
+	}
+	return application.Get().Browser.OpenURL(url)
+}
 
 // dataDir es la carpeta local de datos (%APPDATA%\MissionControl en Windows).
 func dataDir() string {

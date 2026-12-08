@@ -3,9 +3,13 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import { Create as $Create } from "@wailsio/runtime";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as json$0 from "../../../encoding/json/models.js";
 
-export interface Event {
+export class Event {
     "id": number;
     "runId": string;
     "stepId": string;
@@ -14,9 +18,47 @@ export interface Event {
     "at": string;
     "summary": string;
     "payload": json$0.RawMessage;
+
+    /** Creates a new Event instance. */
+    constructor($$source: Partial<Event> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = 0;
+        }
+        if (!("runId" in $$source)) {
+            this["runId"] = "";
+        }
+        if (!("stepId" in $$source)) {
+            this["stepId"] = "";
+        }
+        if (!("taskId" in $$source)) {
+            this["taskId"] = "";
+        }
+        if (!("type" in $$source)) {
+            this["type"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = "";
+        }
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+        if (!("payload" in $$source)) {
+            this["payload"] = null;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Event instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Event {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Event($$parsedSource as Partial<Event>);
+    }
 }
 
-export interface Project {
+export class Project {
     "id": string;
     "name": string;
     "repoPath": string;
@@ -34,13 +76,65 @@ export interface Project {
      * modelo de Claude ("" = el del CLI)
      */
     "model": string;
+
+    /**
+     * cómo levantar el proyecto ("" = detectarlo)
+     */
+    "runCommand": string;
     "createdAt": string;
+
+    /** Creates a new Project instance. */
+    constructor($$source: Partial<Project> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("repoPath" in $$source)) {
+            this["repoPath"] = "";
+        }
+        if (!("baseBranch" in $$source)) {
+            this["baseBranch"] = "";
+        }
+        if (!("testCommand" in $$source)) {
+            this["testCommand"] = "";
+        }
+        if (!("usePlanner" in $$source)) {
+            this["usePlanner"] = false;
+        }
+        if (!("useReviewer" in $$source)) {
+            this["useReviewer"] = false;
+        }
+        if (!("maxFixes" in $$source)) {
+            this["maxFixes"] = 0;
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
+        }
+        if (!("runCommand" in $$source)) {
+            this["runCommand"] = "";
+        }
+        if (!("createdAt" in $$source)) {
+            this["createdAt"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Project instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Project {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Project($$parsedSource as Partial<Project>);
+    }
 }
 
 /**
  * ProjectSummary es la fila del panel global.
  */
-export interface ProjectSummary {
+export class ProjectSummary {
     "id": string;
     "name": string;
     "repoPath": string;
@@ -58,12 +152,78 @@ export interface ProjectSummary {
      * modelo de Claude ("" = el del CLI)
      */
     "model": string;
+
+    /**
+     * cómo levantar el proyecto ("" = detectarlo)
+     */
+    "runCommand": string;
     "createdAt": string;
-    "counts": { [_ in string]?: number } | null;
+    "counts": { [_ in string]?: number };
     "lastEvent": Event | null;
+
+    /** Creates a new ProjectSummary instance. */
+    constructor($$source: Partial<ProjectSummary> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("repoPath" in $$source)) {
+            this["repoPath"] = "";
+        }
+        if (!("baseBranch" in $$source)) {
+            this["baseBranch"] = "";
+        }
+        if (!("testCommand" in $$source)) {
+            this["testCommand"] = "";
+        }
+        if (!("usePlanner" in $$source)) {
+            this["usePlanner"] = false;
+        }
+        if (!("useReviewer" in $$source)) {
+            this["useReviewer"] = false;
+        }
+        if (!("maxFixes" in $$source)) {
+            this["maxFixes"] = 0;
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
+        }
+        if (!("runCommand" in $$source)) {
+            this["runCommand"] = "";
+        }
+        if (!("createdAt" in $$source)) {
+            this["createdAt"] = "";
+        }
+        if (!("counts" in $$source)) {
+            this["counts"] = {};
+        }
+        if (!("lastEvent" in $$source)) {
+            this["lastEvent"] = null;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ProjectSummary instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ProjectSummary {
+        const $$createField11_0 = $$createType0;
+        const $$createField12_0 = $$createType2;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("counts" in $$parsedSource) {
+            $$parsedSource["counts"] = $$createField11_0($$parsedSource["counts"]);
+        }
+        if ("lastEvent" in $$parsedSource) {
+            $$parsedSource["lastEvent"] = $$createField12_0($$parsedSource["lastEvent"]);
+        }
+        return new ProjectSummary($$parsedSource as Partial<ProjectSummary>);
+    }
 }
 
-export interface Run {
+export class Run {
     "id": string;
     "taskId": string;
     "projectId": string;
@@ -87,14 +247,87 @@ export interface Run {
     "turns": number;
     "error": string;
     "diffStat": string;
+
+    /**
+     * commit de fusión en la rama base (si se aprobó)
+     */
+    "mergeCommit": string;
     "startedAt": string;
     "finishedAt": string;
+
+    /** Creates a new Run instance. */
+    constructor($$source: Partial<Run> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("taskId" in $$source)) {
+            this["taskId"] = "";
+        }
+        if (!("projectId" in $$source)) {
+            this["projectId"] = "";
+        }
+        if (!("attempt" in $$source)) {
+            this["attempt"] = 0;
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("stage" in $$source)) {
+            this["stage"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("worktreePath" in $$source)) {
+            this["worktreePath"] = "";
+        }
+        if (!("baseCommit" in $$source)) {
+            this["baseCommit"] = "";
+        }
+        if (!("sessionId" in $$source)) {
+            this["sessionId"] = "";
+        }
+        if (!("feedback" in $$source)) {
+            this["feedback"] = "";
+        }
+        if (!("costUsd" in $$source)) {
+            this["costUsd"] = 0;
+        }
+        if (!("turns" in $$source)) {
+            this["turns"] = 0;
+        }
+        if (!("error" in $$source)) {
+            this["error"] = "";
+        }
+        if (!("diffStat" in $$source)) {
+            this["diffStat"] = "";
+        }
+        if (!("mergeCommit" in $$source)) {
+            this["mergeCommit"] = "";
+        }
+        if (!("startedAt" in $$source)) {
+            this["startedAt"] = "";
+        }
+        if (!("finishedAt" in $$source)) {
+            this["finishedAt"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Run instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Run {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Run($$parsedSource as Partial<Run>);
+    }
 }
 
 /**
  * Step es una intervención de un rol dentro de una ejecución: una tarjeta del carril.
  */
-export interface Step {
+export class Step {
     "id": string;
     "runId": string;
     "seq": number;
@@ -109,9 +342,65 @@ export interface Step {
     "turns": number;
     "startedAt": string;
     "finishedAt": string;
+
+    /** Creates a new Step instance. */
+    constructor($$source: Partial<Step> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("runId" in $$source)) {
+            this["runId"] = "";
+        }
+        if (!("seq" in $$source)) {
+            this["seq"] = 0;
+        }
+        if (!("role" in $$source)) {
+            this["role"] = "";
+        }
+        if (!("iteration" in $$source)) {
+            this["iteration"] = 0;
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+        if (!("detail" in $$source)) {
+            this["detail"] = null;
+        }
+        if (!("sessionId" in $$source)) {
+            this["sessionId"] = "";
+        }
+        if (!("costUsd" in $$source)) {
+            this["costUsd"] = 0;
+        }
+        if (!("turns" in $$source)) {
+            this["turns"] = 0;
+        }
+        if (!("startedAt" in $$source)) {
+            this["startedAt"] = "";
+        }
+        if (!("finishedAt" in $$source)) {
+            this["finishedAt"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Step instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Step {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Step($$parsedSource as Partial<Step>);
+    }
 }
 
-export interface Task {
+export class Task {
     "id": string;
     "projectId": string;
     "title": string;
@@ -125,4 +414,50 @@ export interface Task {
     "status": string;
     "createdAt": string;
     "updatedAt": string;
+
+    /** Creates a new Task instance. */
+    constructor($$source: Partial<Task> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("projectId" in $$source)) {
+            this["projectId"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("goal" in $$source)) {
+            this["goal"] = "";
+        }
+        if (!("acceptance" in $$source)) {
+            this["acceptance"] = "";
+        }
+        if (!("reference" in $$source)) {
+            this["reference"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("createdAt" in $$source)) {
+            this["createdAt"] = "";
+        }
+        if (!("updatedAt" in $$source)) {
+            this["updatedAt"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Task instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Task {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Task($$parsedSource as Partial<Task>);
+    }
 }
+
+// Private type creation functions
+const $$createType0 = $Create.Map($Create.Any, $Create.Any);
+const $$createType1 = Event.createFrom;
+const $$createType2 = $Create.Nullable($$createType1);

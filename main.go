@@ -8,6 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"missioncontrol/internal/preview"
 	"missioncontrol/internal/runner"
 	"missioncontrol/internal/store"
 )
@@ -27,6 +28,7 @@ func main() {
 	defer st.Close()
 
 	rn := runner.New(st, wailsEmitter{}, dir, runner.Config{MaxConcurrent: 2, MaxTurns: 40})
+	prev := preview.New(wailsEmitter{})
 	if err := rn.Recover(); err != nil {
 		log.Printf("recuperación: %v", err)
 	}
@@ -36,7 +38,7 @@ func main() {
 		Name:        "Mission Control",
 		Description: "Orquestador local de proyectos con agentes de IA",
 		Services: []application.Service{
-			application.NewService(&MissionService{st: st, run: rn}),
+			application.NewService(&MissionService{st: st, run: rn, prev: prev}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -44,8 +46,11 @@ func main() {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
-		// Al cerrar, detener los agentes en curso (quedan como canceladas).
-		OnShutdown: rn.Shutdown,
+		// Al cerrar, detener lo que se levantó y los agentes en curso (quedan como canceladas).
+		OnShutdown: func() {
+			prev.StopAll()
+			rn.Shutdown()
+		},
 	})
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{

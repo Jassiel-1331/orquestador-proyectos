@@ -22,6 +22,17 @@ const systemDark = () => typeof matchMedia !== "undefined" && matchMedia("(prefe
 class Prefs {
   theme = $state<Theme>((read("mc.theme") as Theme) ?? (systemDark() ? "dark" : "light"));
   friendly = $state(read("mc.friendly") === "1");
+  /** Panel de detalles: fijado al lado del lienzo o flotante encima (se cierra solo). */
+  inspectorPinned = $state(read("mc.inspector.pinned") !== "0");
+  /** Panel de detalles abierto o plegado en la barra lateral. */
+  inspectorOpen = $state(read("mc.inspector.open") !== "0");
+
+  setInspector(open: boolean, pinned = this.inspectorPinned) {
+    this.inspectorOpen = open;
+    this.inspectorPinned = pinned;
+    write("mc.inspector.open", open ? "1" : "0");
+    write("mc.inspector.pinned", pinned ? "1" : "0");
+  }
 
   constructor() {
     this.apply();
