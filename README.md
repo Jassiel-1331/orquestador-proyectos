@@ -139,3 +139,18 @@ lo está, responde con un error que lo explica). Sirve también para Claude Desk
   Planificador y revisor no pueden editar ni ejecutar comandos.
 - Para fusionar, el repositorio principal debe estar en la rama base y sin cambios sin confirmar.
 - Al cerrar la app, las ejecuciones en curso se detienen (se marcan como interrumpidas al reabrir).
+
+## Autoría
+
+Proyecto final de **Tópicos Especiales II** (Prof. Regis Rivera, UTP), diciembre de 2026.
+Autor: **[Nombre]**.
+
+Cómo se repartió el trabajo:
+
+| Persona | Agente (Claude Code) |
+|---|---|
+| Definió el problema, el alcance y las prioridades (rúbrica primero) | Investigó, propuso la arquitectura y escribió el código, las pruebas y la documentación |
+| Diseñó la interfaz a partir de un mockup propio y dio la retroalimentación visual | Verificó cada cambio (pruebas, CI, navegador, app real) |
+| Aprueba las entregas: las fusiones de tareas en Mission Control llevan su firma (`Approved-by`) | Sus commits llevan los trailers `Agent: Claude Code` y `Co-Authored-By`; sus PRs, la etiqueta `agente` |
+
+Detalle por fecha, con decisiones e incidentes: [AI Development Log](specs/ai-log.md).
