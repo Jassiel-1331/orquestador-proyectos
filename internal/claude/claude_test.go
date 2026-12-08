@@ -1,6 +1,9 @@
 package claude
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParse(t *testing.T) {
 	cases := []struct {
@@ -36,5 +39,22 @@ func TestParse(t *testing.T) {
 	_, res, _ := Parse([]byte(`{"type":"result","subtype":"error_max_turns","is_error":false}`))
 	if !res.IsError {
 		t.Fatal("un subtype distinto de success debe contar como error")
+	}
+}
+
+// RN-02: planificador y revisor no pueden editar ni ejecutar shell; el programador sí edita.
+func TestArgsPermissionsByRole(t *testing.T) {
+	ro := strings.Join(Args(Options{ReadOnly: true, MaxTurns: 40}), " ")
+	for _, want := range []string{"--permission-mode default", "--disallowedTools", "Edit", "Write", "Bash", "PowerShell", "--max-turns 40"} {
+		if !strings.Contains(ro, want) {
+			t.Errorf("solo lectura: falta %q en %s", want, ro)
+		}
+	}
+	rw := strings.Join(Args(Options{ResumeSession: "s1", Model: "haiku"}), " ")
+	if !strings.Contains(rw, "--permission-mode acceptEdits") || strings.Contains(rw, "--disallowedTools") {
+		t.Errorf("programador: %s", rw)
+	}
+	if !strings.Contains(rw, "--resume s1") || !strings.Contains(rw, "--model haiku") {
+		t.Errorf("sesión y modelo: %s", rw)
 	}
 }
