@@ -143,7 +143,7 @@ lo está, responde con un error que lo explica). Sirve también para Claude Desk
 ## Autoría
 
 Proyecto final de **Tópicos Especiales II** (Prof. Regis Rivera, UTP), diciembre de 2026.
-Autor: **[Nombre]**.
+Autor: **Einer Mosquera** (grupo 1GS-242).
 
 Cómo se repartió el trabajo:
 
