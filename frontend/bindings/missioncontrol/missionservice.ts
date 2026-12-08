@@ -9,8 +9,14 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as preview$0 from "./internal/preview/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as projectx$0 from "./internal/projectx/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as runner$0 from "./internal/runner/models.js";
@@ -22,6 +28,10 @@ import * as store$0 from "./internal/store/models.js";
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+/**
+ * ApproveRun y DiscardRun detienen antes la vista previa del worktree: en Windows un
+ * servidor en marcha bloquea sus archivos y no se podría borrar.
+ */
 export function ApproveRun(runID: string): $CancellablePromise<void> {
     return $Call.ByID(3882614501, runID);
 }
@@ -30,8 +40,25 @@ export function CancelRun(runID: string): $CancellablePromise<void> {
     return $Call.ByID(1095667794, runID);
 }
 
-export function CreateProject(name: string, path: string, baseBranch: string, testCommand: string): $CancellablePromise<store$0.Project> {
-    return $Call.ByID(3091015336, name, path, baseBranch, testCommand);
+/**
+ * CreateNewProject crea un proyecto desde cero: carpeta parent\name con un README,
+ * repositorio git con commit inicial y, si hay descripción, una primera tarea para que
+ * el equipo construya la base. Con start=true el equipo empieza en el acto.
+ */
+export function CreateNewProject(parent: string, name: string, description: string, start: boolean): $CancellablePromise<$models.NewProjectResult> {
+    return $Call.ByID(782212632, parent, name, description, start).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
+ * CreateProject registra una carpeta existente. Si aún no es un repositorio git, o no
+ * tiene commits, la prepara (git init, .gitignore básico y commit inicial).
+ */
+export function CreateProject(name: string, path: string, baseBranch: string, testCommand: string, runCommand: string): $CancellablePromise<store$0.Project> {
+    return $Call.ByID(3091015336, name, path, baseBranch, testCommand, runCommand).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
@@ -39,7 +66,17 @@ export function CreateProject(name: string, path: string, baseBranch: string, te
  * equipo usará como fuente de verdad (PDF, TXT, Markdown o imagen).
  */
 export function CreateTask(projectID: string, title: string, goal: string, acceptance: string, reference: string): $CancellablePromise<store$0.Task> {
-    return $Call.ByID(2486858666, projectID, title, goal, acceptance, reference);
+    return $Call.ByID(2486858666, projectID, title, goal, acceptance, reference).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * DefaultProjectsDir sugiere dónde crear proyectos nuevos: junto al último registrado,
+ * o en la carpeta personal.
+ */
+export function DefaultProjectsDir(): $CancellablePromise<string> {
+    return $Call.ByID(3224639069);
 }
 
 export function DeleteProject(id: string): $CancellablePromise<void> {
@@ -48,6 +85,16 @@ export function DeleteProject(id: string): $CancellablePromise<void> {
 
 export function DeleteTask(id: string): $CancellablePromise<void> {
     return $Call.ByID(2584697117, id);
+}
+
+/**
+ * DetectCommands vuelve a analizar el repositorio del proyecto (p. ej. después de que
+ * el equipo lo haya construido) y sugiere cómo probarlo y levantarlo.
+ */
+export function DetectCommands(projectID: string): $CancellablePromise<projectx$0.Detection> {
+    return $Call.ByID(2982549170, projectID).then(($result: any) => {
+        return $$createType3($result);
+    });
 }
 
 export function DiscardRun(runID: string): $CancellablePromise<void> {
@@ -59,45 +106,78 @@ export function DiscardRun(runID: string): $CancellablePromise<void> {
  * No crea nada: la interfaz muestra las propuestas para que la persona elija.
  */
 export function DraftTasksFromDocument(projectID: string, path: string, hint: string): $CancellablePromise<runner$0.DraftResult> {
-    return $Call.ByID(3548452321, projectID, path, hint);
+    return $Call.ByID(3548452321, projectID, path, hint).then(($result: any) => {
+        return $$createType4($result);
+    });
 }
 
 export function GetDiff(runID: string): $CancellablePromise<string> {
     return $Call.ByID(584163706, runID);
 }
 
+/**
+ * GetPreview devuelve el estado y la salida reciente de una vista previa.
+ */
+export function GetPreview(key: string): $CancellablePromise<preview$0.Status> {
+    return $Call.ByID(3243492343, key).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
 export function GetProject(id: string): $CancellablePromise<store$0.Project> {
-    return $Call.ByID(1054433630, id);
+    return $Call.ByID(1054433630, id).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
- * InspectRepo valida que la carpeta sea un repositorio git y sugiere valores.
+ * InspectRepo analiza la carpeta sin modificarla: si es (o no) un repositorio git,
+ * su rama y lo que se detecta del proyecto. No falla si aún no es un repositorio.
  */
 export function InspectRepo(path: string): $CancellablePromise<$models.RepoInfo> {
-    return $Call.ByID(1766299421, path);
+    return $Call.ByID(1766299421, path).then(($result: any) => {
+        return $$createType6($result);
+    });
 }
 
-export function ListEvents(runID: string): $CancellablePromise<store$0.Event[] | null> {
-    return $Call.ByID(102660598, runID);
+export function ListEvents(runID: string): $CancellablePromise<store$0.Event[]> {
+    return $Call.ByID(102660598, runID).then(($result: any) => {
+        return $$createType8($result);
+    });
 }
 
-export function ListProjects(): $CancellablePromise<store$0.ProjectSummary[] | null> {
-    return $Call.ByID(2022135673);
+export function ListProjects(): $CancellablePromise<store$0.ProjectSummary[]> {
+    return $Call.ByID(2022135673).then(($result: any) => {
+        return $$createType10($result);
+    });
 }
 
-export function ListRuns(taskID: string): $CancellablePromise<store$0.Run[] | null> {
-    return $Call.ByID(1628199301, taskID);
+export function ListRuns(taskID: string): $CancellablePromise<store$0.Run[]> {
+    return $Call.ByID(1628199301, taskID).then(($result: any) => {
+        return $$createType12($result);
+    });
 }
 
 /**
  * ListSteps devuelve los pasos del equipo (planificar, programar, probar, revisar, decidir).
  */
-export function ListSteps(runID: string): $CancellablePromise<store$0.Step[] | null> {
-    return $Call.ByID(150794182, runID);
+export function ListSteps(runID: string): $CancellablePromise<store$0.Step[]> {
+    return $Call.ByID(150794182, runID).then(($result: any) => {
+        return $$createType14($result);
+    });
 }
 
-export function ListTasks(projectID: string): $CancellablePromise<store$0.Task[] | null> {
-    return $Call.ByID(1512298931, projectID);
+export function ListTasks(projectID: string): $CancellablePromise<store$0.Task[]> {
+    return $Call.ByID(1512298931, projectID).then(($result: any) => {
+        return $$createType15($result);
+    });
+}
+
+/**
+ * OpenURL abre una dirección en el navegador predeterminado.
+ */
+export function OpenURL(url: string): $CancellablePromise<void> {
+    return $Call.ByID(2434522064, url);
 }
 
 /**
@@ -114,16 +194,48 @@ export function PickFolder(): $CancellablePromise<string> {
     return $Call.ByID(1422147022);
 }
 
+/**
+ * PickParentFolder elige dónde crear un proyecto nuevo.
+ */
+export function PickParentFolder(): $CancellablePromise<string> {
+    return $Call.ByID(3116554206);
+}
+
 export function ReturnRun(runID: string, feedback: string): $CancellablePromise<store$0.Run> {
-    return $Call.ByID(2595146854, runID, feedback);
+    return $Call.ByID(2595146854, runID, feedback).then(($result: any) => {
+        return $$createType11($result);
+    });
+}
+
+/**
+ * StartPreview levanta el proyecto para verlo funcionar. Sin runID usa el repositorio
+ * principal; con runID, el worktree de esa ejecución (para probar antes de aprobar).
+ * El comando sale de los ajustes o, si están vacíos, de la detección automática; si
+ * faltan dependencias (p. ej. node_modules) se instalan primero.
+ */
+export function StartPreview(projectID: string, runID: string): $CancellablePromise<preview$0.Status> {
+    return $Call.ByID(2730533123, projectID, runID).then(($result: any) => {
+        return $$createType5($result);
+    });
 }
 
 export function StartTask(taskID: string): $CancellablePromise<store$0.Run> {
-    return $Call.ByID(3787554824, taskID);
+    return $Call.ByID(3787554824, taskID).then(($result: any) => {
+        return $$createType11($result);
+    });
 }
 
 export function Status(): $CancellablePromise<$models.SystemStatus> {
-    return $Call.ByID(2111801725);
+    return $Call.ByID(2111801725).then(($result: any) => {
+        return $$createType16($result);
+    });
+}
+
+/**
+ * StopPreview detiene lo que se levantó con StartPreview (key = proyecto o ejecución).
+ */
+export function StopPreview(key: string): $CancellablePromise<void> {
+    return $Call.ByID(1732363829, key);
 }
 
 /**
@@ -137,3 +249,22 @@ export function UpdateProject(p: store$0.Project): $CancellablePromise<void> {
 export function UpdateTask(id: string, title: string, goal: string, acceptance: string, reference: string): $CancellablePromise<void> {
     return $Call.ByID(2484748839, id, title, goal, acceptance, reference);
 }
+
+// Private type creation functions
+const $$createType0 = $models.NewProjectResult.createFrom;
+const $$createType1 = store$0.Project.createFrom;
+const $$createType2 = store$0.Task.createFrom;
+const $$createType3 = projectx$0.Detection.createFrom;
+const $$createType4 = runner$0.DraftResult.createFrom;
+const $$createType5 = preview$0.Status.createFrom;
+const $$createType6 = $models.RepoInfo.createFrom;
+const $$createType7 = store$0.Event.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = store$0.ProjectSummary.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = store$0.Run.createFrom;
+const $$createType12 = $Create.Array($$createType11);
+const $$createType13 = store$0.Step.createFrom;
+const $$createType14 = $Create.Array($$createType13);
+const $$createType15 = $Create.Array($$createType2);
+const $$createType16 = $models.SystemStatus.createFrom;

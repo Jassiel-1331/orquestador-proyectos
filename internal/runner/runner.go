@@ -87,8 +87,20 @@ type Detail struct {
 	Output   string   `json:"output,omitempty"`   // cola de la salida de las pruebas
 	Files    []string `json:"files,omitempty"`    // archivos cambiados respecto a la base
 	DiffStat string   `json:"diffStat,omitempty"`
+	Merge    *Merge   `json:"merge,omitempty"` // resultado final al aprobar
 	Error    string   `json:"error,omitempty"`
 	Note     string   `json:"note,omitempty"`
+}
+
+// Merge describe lo que quedó en el repositorio al aprobar una entrega.
+type Merge struct {
+	Repo    string          `json:"repo"`    // carpeta del repositorio
+	Branch  string          `json:"branch"`  // rama base donde se fusionó
+	Commit  string          `json:"commit"`  // commit de fusión
+	Work    string          `json:"work"`    // commit con el trabajo del equipo
+	Files   []gitx.FileStat `json:"files"`   // archivos cambiados
+	Added   int             `json:"added"`   // líneas añadidas en total
+	Deleted int             `json:"deleted"` // líneas quitadas en total
 }
 
 type Plan struct {
@@ -328,12 +340,22 @@ func (r *Runner) Approve(runID string) error {
 	if err := gitx.CommitAll(ctx, run.WorktreePath, msg); err != nil {
 		return fmt.Errorf("no se pudo confirmar el trabajo del equipo: %w", err)
 	}
+	// Lo que entra en el repositorio, antes de que desaparezca el worktree.
+	m := &Merge{Repo: proj.RepoPath, Branch: proj.BaseBranch}
+	m.Work, _ = gitx.RevParse(ctx, run.WorktreePath, "HEAD")
+	m.Files, _ = gitx.FileStats(ctx, run.WorktreePath, run.BaseCommit, "HEAD")
+	for _, f := range m.Files {
+		m.Added += f.Added
+		m.Deleted += f.Deleted
+	}
 	if err := gitx.Merge(ctx, proj.RepoPath, proj.BaseBranch, run.Branch, msg); err != nil {
 		return err
 	}
+	m.Commit, _ = gitx.RevParse(ctx, proj.RepoPath, "HEAD")
 	gitx.RemoveWorktree(ctx, proj.RepoPath, run.WorktreePath, run.Branch, true)
-	r.closeHuman(run, store.StepOK, "Aprobado y fusionado en "+proj.BaseBranch)
+	r.closeHuman(run, store.StepOK, "Aprobado y fusionado en "+proj.BaseBranch, m)
 	run.Status, run.Stage, run.FinishedAt = store.RunApproved, store.RoleHuman, store.Now()
+	run.MergeCommit = m.Commit
 	r.st.SaveRun(run)
 	r.st.SetTaskStatus(run.TaskID, store.TaskCompleted)
 	r.event(run, "", "run.approved", "Entrega aprobada y fusionada en "+proj.BaseBranch, nil)
@@ -367,11 +389,17 @@ func (r *Runner) Discard(runID string) error {
 	return nil
 }
 
-func (r *Runner) closeHuman(run store.Run, status, summary string) {
+func (r *Runner) closeHuman(run store.Run, status, summary string, merge ...*Merge) {
 	steps, _ := r.st.OpenSteps(run.ID)
 	for _, s := range steps {
 		if s.Role == store.RoleHuman {
 			s.Status, s.Summary, s.FinishedAt = status, summary, store.Now()
+			if len(merge) > 0 && merge[0] != nil {
+				var d Detail
+				json.Unmarshal(s.Detail, &d)
+				d.Merge = merge[0]
+				s.Detail, _ = json.Marshal(d)
+			}
 			r.st.SaveStep(s)
 		}
 	}
@@ -384,7 +412,22 @@ func (r *Runner) Diff(runID string) (string, error) {
 		return "", err
 	}
 	if _, err := os.Stat(run.WorktreePath); err != nil {
-		return "", errors.New("el worktree de esta ejecución ya no existe")
+		// Ya fusionada: el trabajo del equipo es el segundo padre del commit de fusión.
+		if run.Status == store.RunApproved {
+			if proj, err := r.st.GetProject(run.ProjectID); err == nil {
+				ctx := context.Background()
+				merge := run.MergeCommit
+				if merge == "" {
+					// Aprobada con una versión anterior: se busca la fusión por su mensaje.
+					task, _ := r.st.GetTask(run.TaskID)
+					merge, _ = gitx.FindMerge(ctx, proj.RepoPath, "Mission Control: "+task.Title)
+				}
+				if merge != "" {
+					return gitx.DiffRange(ctx, proj.RepoPath, run.BaseCommit, merge+"^2")
+				}
+			}
+		}
+		return "", errors.New("los cambios de este intento ya no están disponibles (se descartaron o son de una versión anterior)")
 	}
 	return gitx.Diff(context.Background(), run.WorktreePath, run.BaseCommit)
 }

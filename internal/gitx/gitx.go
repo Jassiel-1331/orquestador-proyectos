@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"missioncontrol/internal/procx"
@@ -54,6 +55,144 @@ func ValidateBaseBranch(ctx context.Context, repo, base string) error {
 		return fmt.Errorf("la rama %q no existe en el repositorio o aún no tiene commits", base)
 	}
 	return nil
+}
+
+// Init crea un repositorio nuevo en dir con la rama inicial indicada.
+func Init(ctx context.Context, dir, branch string) error {
+	if _, err := run(ctx, dir, "init", "-q", "-b", branch); err != nil {
+		return fmt.Errorf("no se pudo inicializar git: %w", err)
+	}
+	return nil
+}
+
+// HasCommits indica si la rama activa ya tiene al menos un commit.
+func HasCommits(ctx context.Context, repo string) bool {
+	_, err := run(ctx, repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	return err == nil
+}
+
+// identityArgs añade un autor genérico si git no tiene nombre o correo configurados,
+// para que el primer commit no falle en equipos recién instalados.
+func identityArgs(ctx context.Context, repo string) []string {
+	var args []string
+	if n, _ := run(ctx, repo, "config", "user.name"); n == "" {
+		args = append(args, "-c", "user.name=Mission Control")
+	}
+	if e, _ := run(ctx, repo, "config", "user.email"); e == "" {
+		args = append(args, "-c", "user.email=missioncontrol@localhost")
+	}
+	return args
+}
+
+// CommitEverything confirma todos los archivos (respetando .gitignore). Se usa para
+// el commit inicial de un repositorio que Mission Control prepara.
+func CommitEverything(ctx context.Context, repo, message string) error {
+	if err := stageAll(ctx, repo); err != nil {
+		return err
+	}
+	args := append(identityArgs(ctx, repo), "commit", "-q", "--allow-empty", "-m", message)
+	if _, err := run(ctx, repo, args...); err != nil {
+		return fmt.Errorf("no se pudo hacer el commit inicial: %w", err)
+	}
+	return nil
+}
+
+// ExcludeLocally añade pattern a .git/info/exclude (compartido por todos los worktrees
+// y nunca confirmado). Evita que, p. ej., node_modules instalado para una vista previa
+// acabe en el diff del equipo si el proyecto no tiene .gitignore.
+func ExcludeLocally(ctx context.Context, repo, pattern string) error {
+	common, err := run(ctx, repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return err
+	}
+	file := filepath.Join(common, "info", "exclude")
+	cur, _ := os.ReadFile(file)
+	for _, l := range strings.Split(string(cur), "\n") {
+		if strings.TrimSpace(l) == pattern {
+			return nil
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	prefix := ""
+	if len(cur) > 0 && !strings.HasSuffix(string(cur), "\n") {
+		prefix = "\n"
+	}
+	_, err = f.WriteString(prefix + pattern + "\n")
+	return err
+}
+
+// FileStat resume un archivo cambiado entre dos commits.
+type FileStat struct {
+	Path    string `json:"path"`
+	Status  string `json:"status"` // A (nuevo), M (modificado), D (borrado)
+	Added   int    `json:"added"`
+	Deleted int    `json:"deleted"`
+	Binary  bool   `json:"binary"`
+}
+
+// FileStats lista los archivos que cambian de from a to, con líneas añadidas y quitadas.
+func FileStats(ctx context.Context, dir, from, to string) ([]FileStat, error) {
+	ns, err := run(ctx, dir, "diff", "--no-renames", "--name-status", from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := []FileStat{}
+	idx := map[string]int{}
+	for _, l := range strings.Split(ns, "\n") {
+		parts := strings.SplitN(l, "\t", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		idx[parts[1]] = len(out)
+		out = append(out, FileStat{Path: parts[1], Status: parts[0][:1]})
+	}
+	num, err := run(ctx, dir, "diff", "--no-renames", "--numstat", from, to)
+	if err != nil {
+		return out, nil
+	}
+	for _, l := range strings.Split(num, "\n") {
+		parts := strings.SplitN(l, "\t", 3)
+		if len(parts) != 3 {
+			continue
+		}
+		i, ok := idx[parts[2]]
+		if !ok {
+			continue
+		}
+		if parts[0] == "-" {
+			out[i].Binary = true
+			continue
+		}
+		fmt.Sscan(parts[0], &out[i].Added)
+		fmt.Sscan(parts[1], &out[i].Deleted)
+	}
+	return out, nil
+}
+
+// FindMerge busca el commit de fusión más reciente cuyo mensaje es exactamente message.
+func FindMerge(ctx context.Context, repo, message string) (string, error) {
+	out, err := run(ctx, repo, "log", "--merges", "--format=%H%x09%s", "-n", "200")
+	if err != nil {
+		return "", err
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if h, s, ok := strings.Cut(l, "\t"); ok && s == message {
+			return h, nil
+		}
+	}
+	return "", fmt.Errorf("no se encontró la fusión %q", message)
+}
+
+// DiffRange devuelve el diff completo entre dos commits del repositorio.
+func DiffRange(ctx context.Context, repo, from, to string) (string, error) {
+	return procx.Output(ctx, repo, "git", "diff", "--no-color", from, to)
 }
 
 // RevParse resuelve una referencia a su commit.

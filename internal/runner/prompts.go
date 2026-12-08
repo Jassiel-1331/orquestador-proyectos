@@ -51,7 +51,9 @@ func draftPrompt(doc, hint string) string {
 func planPrompt(t store.Task) string {
 	return "Eres el planificador de un equipo de desarrollo. Explora el repositorio en modo solo lectura " +
 		"(no modifiques archivos) y prepara un plan breve y concreto para que el programador resuelva la tarea. " +
-		"Sé económico: lee solo lo necesario.\n\n" + taskBlock(t)
+		"Sé económico: lee solo lo necesario. Si la tarea toca áreas independientes de un repositorio grande, " +
+		"puedes lanzar subagentes (herramienta Task, tipo Explore) en paralelo, uno por área, con una descripción corta; " +
+		"en repositorios pequeños explóralo tú directamente.\n\n" + taskBlock(t)
 }
 
 func implementPrompt(t store.Task, p *Plan) string {

@@ -64,8 +64,9 @@ type Project struct {
 	TestCommand string `json:"testCommand"`
 	UsePlanner  bool   `json:"usePlanner"`
 	UseReviewer bool   `json:"useReviewer"`
-	MaxFixes    int    `json:"maxFixes"` // correcciones automáticas antes de pedir ayuda humana
-	Model       string `json:"model"`    // modelo de Claude ("" = el del CLI)
+	MaxFixes    int    `json:"maxFixes"`   // correcciones automáticas antes de pedir ayuda humana
+	Model       string `json:"model"`      // modelo de Claude ("" = el del CLI)
+	RunCommand  string `json:"runCommand"` // cómo levantar el proyecto ("" = detectarlo)
 	CreatedAt   string `json:"createdAt"`
 }
 
@@ -104,6 +105,7 @@ type Run struct {
 	Turns        int     `json:"turns"`
 	Error        string  `json:"error"`
 	DiffStat     string  `json:"diffStat"`
+	MergeCommit  string  `json:"mergeCommit"` // commit de fusión en la rama base (si se aprobó)
 	StartedAt    string  `json:"startedAt"`
 	FinishedAt   string  `json:"finishedAt"`
 }
@@ -198,6 +200,8 @@ CREATE INDEX IF NOT EXISTS idx_steps_run ON steps(run_id, seq);
 		{"projects", "model", "TEXT NOT NULL DEFAULT ''"},
 		{"events", "step_id", "TEXT NOT NULL DEFAULT ''"},
 		{"tasks", "reference", "TEXT NOT NULL DEFAULT ''"},
+		{"projects", "run_command", "TEXT NOT NULL DEFAULT ''"},
+		{"runs", "merge_commit", "TEXT NOT NULL DEFAULT ''"},
 	}
 	for _, a := range adds {
 		if err := s.addColumn(a.table, a.col, a.def); err != nil {
@@ -233,22 +237,22 @@ func NewID() string { return uuid.NewString() }
 
 // ---------- Proyectos ----------
 
-const projectCols = `id,name,repo_path,base_branch,test_command,use_planner,use_reviewer,max_fixes,model,created_at`
+const projectCols = `id,name,repo_path,base_branch,test_command,use_planner,use_reviewer,max_fixes,model,run_command,created_at`
 
 func scanProject(r interface{ Scan(...any) error }, p *Project) error {
-	return r.Scan(&p.ID, &p.Name, &p.RepoPath, &p.BaseBranch, &p.TestCommand, &p.UsePlanner, &p.UseReviewer, &p.MaxFixes, &p.Model, &p.CreatedAt)
+	return r.Scan(&p.ID, &p.Name, &p.RepoPath, &p.BaseBranch, &p.TestCommand, &p.UsePlanner, &p.UseReviewer, &p.MaxFixes, &p.Model, &p.RunCommand, &p.CreatedAt)
 }
 
 func (s *Store) CreateProject(p *Project) error {
 	p.ID, p.CreatedAt = NewID(), Now()
-	_, err := s.db.Exec(`INSERT INTO projects(`+projectCols+`) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-		p.ID, p.Name, p.RepoPath, p.BaseBranch, p.TestCommand, p.UsePlanner, p.UseReviewer, p.MaxFixes, p.Model, p.CreatedAt)
+	_, err := s.db.Exec(`INSERT INTO projects(`+projectCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+		p.ID, p.Name, p.RepoPath, p.BaseBranch, p.TestCommand, p.UsePlanner, p.UseReviewer, p.MaxFixes, p.Model, p.RunCommand, p.CreatedAt)
 	return err
 }
 
 func (s *Store) UpdateProject(p Project) error {
-	_, err := s.db.Exec(`UPDATE projects SET name=?, base_branch=?, test_command=?, use_planner=?, use_reviewer=?, max_fixes=?, model=? WHERE id=?`,
-		p.Name, p.BaseBranch, p.TestCommand, p.UsePlanner, p.UseReviewer, p.MaxFixes, p.Model, p.ID)
+	_, err := s.db.Exec(`UPDATE projects SET name=?, base_branch=?, test_command=?, use_planner=?, use_reviewer=?, max_fixes=?, model=?, run_command=? WHERE id=?`,
+		p.Name, p.BaseBranch, p.TestCommand, p.UsePlanner, p.UseReviewer, p.MaxFixes, p.Model, p.RunCommand, p.ID)
 	return err
 }
 
@@ -386,27 +390,27 @@ func (s *Store) ListTasks(projectID string) ([]Task, error) {
 
 // ---------- Ejecuciones ----------
 
-const runCols = `id,task_id,project_id,attempt,status,stage,branch,worktree_path,base_commit,session_id,feedback,cost_usd,turns,error,diff_stat,started_at,finished_at`
+const runCols = `id,task_id,project_id,attempt,status,stage,branch,worktree_path,base_commit,session_id,feedback,cost_usd,turns,error,diff_stat,merge_commit,started_at,finished_at`
 
 func scanRun(r interface{ Scan(...any) error }) (Run, error) {
 	var x Run
 	err := r.Scan(&x.ID, &x.TaskID, &x.ProjectID, &x.Attempt, &x.Status, &x.Stage, &x.Branch, &x.WorktreePath,
-		&x.BaseCommit, &x.SessionID, &x.Feedback, &x.CostUSD, &x.Turns, &x.Error, &x.DiffStat, &x.StartedAt, &x.FinishedAt)
+		&x.BaseCommit, &x.SessionID, &x.Feedback, &x.CostUSD, &x.Turns, &x.Error, &x.DiffStat, &x.MergeCommit, &x.StartedAt, &x.FinishedAt)
 	return x, err
 }
 
 func (s *Store) CreateRun(r *Run) error {
 	r.ID, r.StartedAt = NewID(), Now()
-	_, err := s.db.Exec(`INSERT INTO runs(`+runCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err := s.db.Exec(`INSERT INTO runs(`+runCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		r.ID, r.TaskID, r.ProjectID, r.Attempt, r.Status, r.Stage, r.Branch, r.WorktreePath, r.BaseCommit,
-		r.SessionID, r.Feedback, r.CostUSD, r.Turns, r.Error, r.DiffStat, r.StartedAt, r.FinishedAt)
+		r.SessionID, r.Feedback, r.CostUSD, r.Turns, r.Error, r.DiffStat, r.MergeCommit, r.StartedAt, r.FinishedAt)
 	return err
 }
 
 // SaveRun guarda todos los campos mutables de la ejecución.
 func (s *Store) SaveRun(r Run) error {
-	_, err := s.db.Exec(`UPDATE runs SET status=?, stage=?, session_id=?, feedback=?, cost_usd=?, turns=?, error=?, diff_stat=?, finished_at=? WHERE id=?`,
-		r.Status, r.Stage, r.SessionID, r.Feedback, r.CostUSD, r.Turns, r.Error, r.DiffStat, r.FinishedAt, r.ID)
+	_, err := s.db.Exec(`UPDATE runs SET status=?, stage=?, session_id=?, feedback=?, cost_usd=?, turns=?, error=?, diff_stat=?, merge_commit=?, finished_at=? WHERE id=?`,
+		r.Status, r.Stage, r.SessionID, r.Feedback, r.CostUSD, r.Turns, r.Error, r.DiffStat, r.MergeCommit, r.FinishedAt, r.ID)
 	return err
 }
 
