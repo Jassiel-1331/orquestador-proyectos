@@ -21,7 +21,7 @@ Los mensajes siguen [Conventional Commits](https://www.conventionalcommits.org/e
 |---|---|
 | **Humano** | Commit sin trailers de agente. |
 | **Agente** (Claude Code, trabajando a petición del humano) | Trailers `Agent: Claude Code` y `Co-Authored-By: Claude …`. GitHub muestra a Claude como coautor. |
-| **Agente de Mission Control** (en los repositorios que la app gestiona) | Autor `Mission Control · agente programador`; la fusión la firma la persona que aprobó. |
+| **Agente de Mission Control** (en los repositorios que la app gestiona) | Autor `Mission Control · agente programador` con trailers `Agent`, `Agent-Roles`, `Task`, `Run`, `Attempt`; la fusión la firma la persona que aprobó, con `Approved-by`. Ver `internal/runner/commits.go`. |
 
 Los pull requests llevan la etiqueta **`agente`** o **`humano`** según quién hizo el trabajo, y
 en la descripción se indica qué decidió la persona (alcance, revisión, aprobación).

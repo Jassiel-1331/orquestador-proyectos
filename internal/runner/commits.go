@@ -1,0 +1,81 @@
+package runner
+
+import (
+	"fmt"
+	"strings"
+
+	"missioncontrol/internal/store"
+)
+
+// Convención de commits en los repositorios que gestiona Mission Control:
+//
+//   - El trabajo del equipo es un commit cuyo AUTOR es gitx.AgentIdentity
+//     («Mission Control · agente programador») y lleva trailers con rol, tarea e intento.
+//   - La fusión en la rama base la firma la persona que aprobó (la identidad de git
+//     configurada en su equipo) y lleva el trailer Approved-by.
+//
+// Así `git log --format='%an %s'` distingue a simple vista qué escribió el agente y
+// qué decidió la persona, y `git log --format='%(trailers)'` permite rastrear cada
+// commit hasta la tarea y el intento en Mission Control.
+
+// mergeSubject es el asunto de la fusión; gitx.FindMerge lo usa para encontrarla después.
+func mergeSubject(task store.Task) string { return "Mission Control: " + task.Title }
+
+// teamRoles enumera los roles que intervienen según los ajustes del proyecto.
+func teamRoles(p store.Project) string {
+	roles := []string{}
+	if p.UsePlanner {
+		roles = append(roles, "planificador")
+	}
+	roles = append(roles, "programador")
+	if strings.TrimSpace(p.TestCommand) != "" {
+		roles = append(roles, "pruebas")
+	}
+	if p.UseReviewer {
+		roles = append(roles, "revisor")
+	}
+	return strings.Join(roles, ", ")
+}
+
+// agentCommitMessage es el mensaje del commit con el trabajo del equipo de agentes.
+func agentCommitMessage(task store.Task, run store.Run, p store.Project) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "feat: %s\n\n", task.Title)
+	fmt.Fprintf(&b, "Trabajo del equipo de agentes de Mission Control (intento %d).\n", run.Attempt)
+	if goal := firstLine(task.Goal); goal != "" {
+		fmt.Fprintf(&b, "Objetivo: %s\n", goal)
+	}
+	b.WriteString("\n")
+	fmt.Fprintf(&b, "Agent: Mission Control · programador\n")
+	fmt.Fprintf(&b, "Agent-Roles: %s\n", teamRoles(p))
+	fmt.Fprintf(&b, "Task: %s\n", task.ID)
+	fmt.Fprintf(&b, "Run: %s\n", run.ID)
+	fmt.Fprintf(&b, "Attempt: %d\n", run.Attempt)
+	b.WriteString("Co-Authored-By: Claude <noreply@anthropic.com>\n")
+	return b.String()
+}
+
+// mergeMessage es el mensaje de la fusión que firma la persona al aprobar.
+func mergeMessage(task store.Task, run store.Run, approver string) string {
+	var b strings.Builder
+	b.WriteString(mergeSubject(task) + "\n\n")
+	b.WriteString("Revisado y aprobado por una persona en Mission Control.\n\n")
+	fmt.Fprintf(&b, "Task: %s\n", task.ID)
+	fmt.Fprintf(&b, "Run: %s\n", run.ID)
+	fmt.Fprintf(&b, "Attempt: %d\n", run.Attempt)
+	if approver != "" {
+		fmt.Fprintf(&b, "Approved-by: %s\n", approver)
+	}
+	return b.String()
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
+		s = s[:i]
+	}
+	if r := []rune(s); len(r) > 120 {
+		s = string(r[:119]) + "…"
+	}
+	return s
+}
