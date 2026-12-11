@@ -51,7 +51,9 @@ Tipos de `store.Event.type`:
 | Agente (stream de Claude Code) | `agent.started`, `agent.message`, `tool.started`, `tool.finished`, `agent.delegated` (subagente), `agent.limits`, `agent.finished` |
 
 `tool.started` y `agent.delegated` llevan `toolUseId` y `parentToolUseId` en `payload`, con
-lo que la interfaz reconstruye qué subagente hizo cada acción.
+lo que la interfaz reconstruye qué subagente hizo cada acción. Cuando termina un subagente, su
+`tool.finished` lleva además `result`: lo que le devolvió al agente que lo lanzó (hasta 600
+caracteres, sin identificadores ni consumo).
 
 ## 3. Servidor MCP
 

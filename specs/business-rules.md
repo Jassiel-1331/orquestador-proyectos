@@ -21,7 +21,8 @@ pruebas y PRs.
 - **RN-06 · Límites.** Máximo 2 intentos simultáneos y 40 turnos por agente.
 - **RN-07 · Subagentes.** El programador puede delegar en subagentes (herramienta Task); en
   repos grandes el planificador puede explorar en paralelo. La interfaz muestra cada subagente
-  bajo su tarjeta.
+  bajo su tarjeta como un nodo propio: sus últimas acciones mientras trabaja y, al terminar,
+  lo que le devolvió al agente principal, con la flecha de vuelta.
 
 ## Compuerta humana
 

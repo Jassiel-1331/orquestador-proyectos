@@ -14,6 +14,9 @@ export type FeedItem = {
   error: boolean;
 };
 
+/** Una acción dentro de un subagente. */
+export type SubAction = { id: string; text: string; friendly: string; tool: string; done: boolean };
+
 /** Un subagente lanzado por el agente (herramienta Task/Agent). */
 export type SubAgent = {
   id: string; // toolUseId de la delegación
@@ -23,7 +26,16 @@ export type SubAgent = {
   tools: number; // acciones que lleva el subagente
   last: string; // su última acción
   at: string;
+  feed: SubAction[]; // sus últimas acciones, en vivo
+  result: string; // lo que le devolvió al agente que lo lanzó
 };
+
+const SUB_FEED_MAX = 4;
+
+function pushSub(s: SubAgent, item: SubAction) {
+  s.feed.push(item);
+  if (s.feed.length > SUB_FEED_MAX) s.feed.shift();
+}
 
 export type StepActivity = {
   lastText: string;
@@ -101,12 +113,13 @@ export function buildActivity(events: MCEvent[]): Map<string, StepActivity> {
           sub.tools++;
           sub.last = e.summary;
           sub.at = e.at;
+          pushSub(sub, { id: tid, text: e.summary, friendly: toolFriendly(tool), tool, done: false });
           break;
         }
         if (e.type === "agent.delegated") {
           a.delegated++;
           const info = subInfo(p.input, e.summary);
-          a.subs.push({ id: tid, title: info.title, kind: info.kind, status: "running", tools: 0, last: "", at: e.at });
+          a.subs.push({ id: tid, title: info.title, kind: info.kind, status: "running", tools: 0, last: "", at: e.at, feed: [], result: "" });
         }
         a.lastText = e.summary;
         a.lastFriendly = e.type === "agent.delegated" ? "Pide ayuda a un subagente" : toolFriendly(tool);
@@ -119,6 +132,7 @@ export function buildActivity(events: MCEvent[]): Map<string, StepActivity> {
         if (sub) {
           sub.last = e.summary;
           sub.at = e.at;
+          pushSub(sub, { id: `e${e.id}`, text: e.summary, friendly: e.summary, tool: "", done: true });
           break;
         }
         a.lastText = e.summary;
@@ -131,7 +145,14 @@ export function buildActivity(events: MCEvent[]): Map<string, StepActivity> {
         const tid = String(p.toolUseId ?? "");
         if (p.isError) a.errors++;
         const s = a.subs.find((x) => x.id === tid);
-        if (s) s.status = p.isError ? "error" : "done";
+        if (s) {
+          s.status = p.isError ? "error" : "done";
+          s.result = String(p.result ?? "") || (p.isError ? e.summary : "");
+          for (const f of s.feed) f.done = true;
+        }
+        // Acción terminada dentro de un subagente.
+        const sf = sub?.feed.find((x) => x.id === tid);
+        if (sf) sf.done = true;
         const f = a.feed.find((x) => x.id === tid);
         if (f) {
           f.done = true;
@@ -141,7 +162,10 @@ export function buildActivity(events: MCEvent[]): Map<string, StepActivity> {
       }
       case "agent.finished":
         // Si el agente terminó, ningún subagente sigue en marcha.
-        for (const s of a.subs) if (s.status === "running") s.status = "done";
+        for (const s of a.subs) {
+          if (s.status === "running") s.status = "done";
+          for (const f of s.feed) f.done = true;
+        }
         for (const f of a.feed) f.done = true;
         break;
       case "test.started":

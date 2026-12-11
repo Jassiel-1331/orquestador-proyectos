@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 semántico. Los enlaces apuntan a issues y PRs de
 [Jassiel-1331/orquestador-proyectos](https://github.com/Jassiel-1331/orquestador-proyectos).
 
+## [1.1.0] — 2026-12-11
+
+### Cambiado
+- **Subagentes visibles en el lienzo**: cada subagente es una tarjeta bajo la del agente que
+  lo lanzó, unida por un árbol de flechas. Mientras trabaja muestra sus últimas acciones; al
+  terminar, lo que le devolvió al agente principal. El traspaso al siguiente agente rodea a
+  los subagentes en vez de cruzarlos. ([#27](https://github.com/Jassiel-1331/orquestador-proyectos/issues/27))
+
 ## [1.0.0] — 2026-12-08 (entrega final)
 
 ### Añadido
