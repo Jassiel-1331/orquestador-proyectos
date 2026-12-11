@@ -42,6 +42,41 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// Lo que un subagente devuelve al agente que lo lanzó se adjunta al terminar,
+// sin el identificador ni el consumo; las demás herramientas no lo guardan.
+func TestStreamSubagentResult(t *testing.T) {
+	var s Stream
+	lines := []string{
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t9","name":"Agent","input":{"description":"Mapa de rutas","subagent_type":"Explore"}}]}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t10","name":"Read","input":{"file_path":"a.go"}}]},"parent_tool_use_id":"t9"}`,
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t10","content":"package a"}]},"parent_tool_use_id":"t9"}`,
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t9","content":[{"type":"text","text":"Hay 3 rutas: /, /ajustes y /tareas."},{"type":"text","text":"agentId: a1b2c3 (for resuming)\n<usage>total_tokens: 900</usage>"}]}]}}`,
+	}
+	var evs []Event
+	for _, l := range lines {
+		e, _, err := s.Parse([]byte(l))
+		if err != nil {
+			t.Fatal(err)
+		}
+		evs = append(evs, e...)
+	}
+	if got := evs[1].Payload["parentToolUseId"]; got != "t9" {
+		t.Fatalf("la acción del subagente debe apuntar a su delegación: %v", got)
+	}
+	if _, ok := evs[2].Payload["result"]; ok {
+		t.Fatal("una herramienta normal no debe guardar su salida")
+	}
+	if got := evs[3].Payload["result"]; got != "Hay 3 rutas: /, /ajustes y /tareas." {
+		t.Fatalf("resultado del subagente = %q", got)
+	}
+	if evs[3].Summary != "Subagente terminó" {
+		t.Fatalf("resumen = %q", evs[3].Summary)
+	}
+	if e, _, _ := Parse([]byte(lines[3])); e[0].Payload["result"] != nil {
+		t.Fatal("Parse sin memoria no conoce las delegaciones")
+	}
+}
+
 // RN-02: planificador y revisor no pueden editar ni ejecutar shell; el programador sí edita.
 func TestArgsPermissionsByRole(t *testing.T) {
 	ro := strings.Join(Args(Options{ReadOnly: true, MaxTurns: 40}), " ")

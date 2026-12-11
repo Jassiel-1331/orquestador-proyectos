@@ -47,7 +47,7 @@ function setTask(tid: string, status: string) {
 type Op =
   | { wait: number }
   | { open: string; title: string; reason?: string; from?: string }
-  | { tool: string; summary: string; input?: any; inner?: string[] }
+  | { tool: string; summary: string; input?: any; inner?: string[]; returns?: string }
   | { say: string }
   | { close: string; summary: string; detail?: any; cost?: number; turns?: number }
   | { handoff: string; back?: boolean }
@@ -64,10 +64,12 @@ function firstPass(withPlan: boolean): Op[] {
       { wait: 700 }, { tool: "Glob", summary: "Glob · src/**/*.svelte" },
       { wait: 600 }, { tool: "Task", summary: "Task · Mapa de componentes y rutas",
         input: { description: "Mapa de componentes y rutas", subagent_type: "Explore" },
-        inner: ["Glob · src/routes/**", "Read · src/routes/+layout.svelte", "Grep · import .* from", "Read · src/lib/stores.ts"] },
+        inner: ["Glob · src/routes/**", "Read · src/routes/+layout.svelte", "Grep · import .* from", "Read · src/lib/stores.ts"],
+        returns: "3 rutas (/, /ajustes, /tareas). El layout carga stores.ts; Ajustes es el lugar natural para el interruptor." },
       { wait: 300 }, { tool: "Task", summary: "Task · Estilos y variables de tema",
         input: { description: "Estilos y variables de tema", subagent_type: "Explore" },
-        inner: ["Grep · --color-", "Read · src/app.css", "Grep · prefers-color-scheme"] },
+        inner: ["Grep · --color-", "Read · src/app.css", "Grep · prefers-color-scheme"],
+        returns: "Los colores viven en app.css como --color-*; no hay tema oscuro ni uso de prefers-color-scheme." },
       { wait: 1900 }, { tool: "Read", summary: "Read · src/routes/settings/+page.svelte" },
       { wait: 800 }, { tool: "Grep", summary: "Grep · prefers-color-scheme" },
       { wait: 900 }, { tool: "Read", summary: "Read · src/app.css" },
@@ -85,10 +87,20 @@ function firstPass(withPlan: boolean): Op[] {
     { wait: 800 }, { say: "Voy a crear el módulo de tema y luego el componente." },
     { wait: 900 }, { tool: "Read", summary: "Read · src/app.css" },
     { wait: 1000 }, { tool: "Write", summary: "Write · src/lib/theme.ts", input: { file_path: "C:\\repo\\src\\lib\\theme.ts" } },
-    { wait: 1100 }, { tool: "Task", summary: "Task · Buscar colores fijos en componentes",
+    { wait: 900 }, { say: "Base lista. Lanzo tres subagentes en paralelo para revisar los componentes." },
+    { wait: 500 }, { tool: "Task", summary: "Task · Buscar colores fijos en componentes",
       input: { description: "Buscar colores fijos en componentes", subagent_type: "general-purpose" },
-      inner: ["Grep · #[0-9a-f]{6}", "Read · src/components/Header.svelte", "Read · src/components/Card.svelte"] },
-    { wait: 1400 }, { tool: "Write", summary: "Write · src/components/ThemeToggle.svelte", input: { file_path: "C:\\repo\\src\\components\\ThemeToggle.svelte" } },
+      inner: ["Grep · #[0-9a-f]{6}", "Read · src/components/Header.svelte", "Read · src/components/Card.svelte"],
+      returns: "Header.svelte y Card.svelte usan #1f2937 y #ffffff fijos; deben pasar a var(--color-*)." },
+    { wait: 250 }, { tool: "Task", summary: "Task · Revisar accesibilidad del interruptor",
+      input: { description: "Revisar accesibilidad del interruptor", subagent_type: "general-purpose" },
+      inner: ["Read · src/components/ThemeToggle.svelte", "Grep · aria-", "Grep · role=\"switch\""],
+      returns: "Falta aria-checked y un nombre accesible; el foco no se ve en modo oscuro." },
+    { wait: 250 }, { tool: "Task", summary: "Task · Pruebas para theme.ts",
+      input: { description: "Pruebas para theme.ts", subagent_type: "general-purpose" },
+      inner: ["Read · src/lib/theme.ts", "Glob · src/**/*.test.ts", "Write · src/lib/theme.test.ts", "Read · package.json"],
+      returns: "Escribí theme.test.ts con 4 casos: guardado, sin preferencia, sistema oscuro y cambio en vivo." },
+    { wait: 3600 }, { tool: "Write", summary: "Write · src/components/ThemeToggle.svelte", input: { file_path: "C:\\repo\\src\\components\\ThemeToggle.svelte" } },
     { wait: 1000 }, { tool: "Edit", summary: "Edit · src/routes/settings/+page.svelte", input: { file_path: "C:\\repo\\src\\routes\\settings\\+page.svelte" } },
     { wait: 800 },
     { close: "ok", summary: "3 archivo(s) con cambios", cost: 0.046, turns: 14, detail: { files: FILES, result: "Creé theme.ts (persistencia + tema del sistema), el componente ThemeToggle y lo añadí a Ajustes." } },
@@ -175,15 +187,17 @@ async function play(run: Run, ops: Op[], instant: boolean) {
         emit(run, cur.id, "agent.delegated", op.summary, { tool: "Task", toolUseId: tid, input: JSON.stringify(op.input ?? {}) });
         const step = cur;
         const inner = op.inner ?? [];
-        const finish = () => emit(run, step.id, "tool.finished", "Subagente terminó", { toolUseId: tid, isError: false });
+        const finish = () => emit(run, step.id, "tool.finished", "Subagente terminó", { toolUseId: tid, isError: false, result: op.returns ?? "" });
         if (instant) {
           inner.forEach((s) => emit(run, step.id, "tool.started", s, { tool: s.split(" ")[0], toolUseId: "tu_" + id(), parentToolUseId: tid }));
           finish();
         } else {
           inner.forEach((s, i) =>
             setTimeout(() => {
-              emit(run, step.id, "tool.started", s, { tool: s.split(" ")[0], toolUseId: "tu_" + id(), parentToolUseId: tid });
+              const iid = "tu_" + id();
+              emit(run, step.id, "tool.started", s, { tool: s.split(" ")[0], toolUseId: iid, parentToolUseId: tid });
               changed(run);
+              setTimeout(() => { emit(run, step.id, "tool.finished", "Herramienta completada", { toolUseId: iid, isError: false, parentToolUseId: tid }); changed(run); }, 600);
             }, 700 + i * 900)
           );
           setTimeout(() => { finish(); changed(run); }, 900 + inner.length * 900);

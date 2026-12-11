@@ -8,6 +8,7 @@ package claude
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -110,6 +111,33 @@ type line struct {
 // Parse traduce una línea del stream. Devuelve los eventos y, si la línea es
 // el resultado final, un Result no nulo.
 func Parse(raw []byte) ([]Event, *Result, error) {
+	return parse(raw, nil)
+}
+
+// Stream traduce el stream de un agente línea a línea. Recuerda qué herramientas
+// fueron delegaciones a subagentes para adjuntar, al terminar cada una, lo que
+// el subagente le devolvió al agente que lo lanzó (payload "result").
+type Stream struct{ subs map[string]bool }
+
+// Parse funciona como el Parse del paquete, con memoria de las delegaciones.
+func (s *Stream) Parse(raw []byte) ([]Event, *Result, error) {
+	if s.subs == nil {
+		s.subs = map[string]bool{}
+	}
+	return parse(raw, s.subs)
+}
+
+// subResultMax limita lo que se guarda de la respuesta de un subagente.
+const subResultMax = 600
+
+var subNoise = regexp.MustCompile(`(?s)<usage>.*?</usage>|agentId:\s*\S+(\s*\([^)]*\))?`)
+
+// subResult limpia la respuesta de un subagente: sin identificadores ni consumo.
+func subResult(raw json.RawMessage) string {
+	return clip(subNoise.ReplaceAllString(resultText(raw), " "), subResultMax)
+}
+
+func parse(raw []byte, subs map[string]bool) ([]Event, *Result, error) {
 	var l line
 	if err := json.Unmarshal(raw, &l); err != nil {
 		return nil, nil, err
@@ -144,6 +172,9 @@ func Parse(raw []byte) ([]Event, *Result, error) {
 				typ := "tool.started"
 				if b.Name == "Task" || b.Name == "Agent" {
 					typ = "agent.delegated"
+					if subs != nil {
+						subs[b.ID] = true
+					}
 				}
 				out = append(out, Event{Type: typ, Summary: toolSummary(b.Name, b.Input),
 					Payload: map[string]any{"tool": b.Name, "toolUseId": b.ID, "parentToolUseId": parent,
@@ -164,8 +195,17 @@ func Parse(raw []byte) ([]Event, *Result, error) {
 			if b.IsError {
 				sum = "Error en herramienta: " + clip(resultText(b.Content), 200)
 			}
-			out = append(out, Event{Type: "tool.finished", Summary: sum,
-				Payload: map[string]any{"toolUseId": b.ToolUseID, "isError": b.IsError, "parentToolUseId": parent}})
+			p := map[string]any{"toolUseId": b.ToolUseID, "isError": b.IsError, "parentToolUseId": parent}
+			if subs[b.ToolUseID] {
+				delete(subs, b.ToolUseID)
+				if !b.IsError {
+					sum = "Subagente terminó"
+				}
+				if r := subResult(b.Content); r != "" {
+					p["result"] = r
+				}
+			}
+			out = append(out, Event{Type: "tool.finished", Summary: sum, Payload: p})
 		}
 		return out, nil, nil
 	case "rate_limit_event":

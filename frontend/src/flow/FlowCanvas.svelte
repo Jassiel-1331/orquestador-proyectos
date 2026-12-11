@@ -13,6 +13,7 @@
   import { ROLES, roleName, stepLabel, stepPhase, type Phase, type RoleId } from "../lib/roles";
   import StepCard from "./StepCard.svelte";
   import ResultNode from "./ResultNode.svelte";
+  import SubAgentCard from "./SubAgentCard.svelte";
 
   let {
     steps,
@@ -38,30 +39,52 @@
   const CARD_W = 240;
   const COL_W = 316; // tarjeta + espacio para la etiqueta del traspaso
   const PAD = 28;
-  const SUB_H = 30;
-  const SUB_GAP = 14;
+  // Subagentes: tarjetas bajo la del agente que los lanzó, en una franja extra del carril.
+  const SUB_W = 196;
+  const SUB_H = 114;
+  const SUB_SP = 10; // separación horizontal entre subagentes
+  const SUB_GAP = 34; // espacio vertical para las conexiones
+  const SUB_BAND = SUB_GAP + SUB_H + 12;
   const MAX_SUBS = 3;
 
-  let availH = $state(0);
-  // Alto de carril: reparte el alto visible (sin scroll vertical) dentro de un rango cómodo.
-  const LANE_H = $derived(availH > 0 ? Math.max(150, Math.min(240, Math.floor((availH - 2) / Math.max(1, lanes.length)))) : 176);
-
   const laneIndex = $derived(new Map(lanes.map((l, i) => [l, i])));
+  const subsOf = (s: Step) => activity.get(s.id)?.subs ?? [];
 
-  type Placed = { s: Step; x: number; y: number; h: number; subs: SubAgent[]; hidden: number; subY: number };
-  const placed = $derived.by<Placed[]>(() =>
-    steps
+  // Carriles con algún paso que lanzó subagentes: necesitan la franja extra.
+  const withSubs = $derived(new Set(steps.filter((s) => subsOf(s).length).map((s) => s.role as RoleId)));
+
+  let availH = $state(0);
+  // Alto base de carril: reparte el alto visible dentro de un rango cómodo.
+  const LANE_H = $derived.by(() => {
+    if (availH <= 0) return 176;
+    const free = availH - 2 - withSubs.size * SUB_BAND;
+    return Math.max(150, Math.min(240, Math.floor(free / Math.max(1, lanes.length))));
+  });
+  const laneH = $derived(lanes.map((l) => LANE_H + (withSubs.has(l) ? SUB_BAND : 0)));
+  const laneTop = $derived(laneH.map((_, i) => laneH.slice(0, i).reduce((a, b) => a + b, 0)));
+
+  // Ancho que ocupa un paso: su tarjeta o, si es más ancha, la fila de sus subagentes.
+  const spanOf = (n: number) => (n <= 1 ? CARD_W : Math.max(CARD_W, n * SUB_W + (n - 1) * SUB_SP));
+
+  // span: ancho del paso; la siguiente columna empieza después de sus subagentes.
+  type Placed = { s: Step; x: number; y: number; h: number; span: number; subs: SubAgent[]; hidden: number; subY: number };
+  const placed = $derived.by<Placed[]>(() => {
+    let x = PAD;
+    return steps
       .filter((s) => laneIndex.has(s.role as RoleId))
-      .map((s, col) => {
-        const all = activity.get(s.id)?.subs ?? [];
+      .map((s) => {
+        const all = subsOf(s);
         const subs = all.slice(-MAX_SUBS);
-        const extra = subs.length ? SUB_GAP + SUB_H : 0;
-        const room = LANE_H - 22 - extra;
+        const span = spanOf(subs.length);
+        const room = LANE_H - 22;
         const h = Math.max(88, s.status === "running" ? room : Math.min(126, room));
-        const top = laneIndex.get(s.role as RoleId)! * LANE_H + (LANE_H - h - extra) / 2;
-        return { s, x: PAD + col * COL_W, y: top, h, subs, hidden: all.length - subs.length, subY: top + h + SUB_GAP };
-      })
-  );
+        const top = laneTop[laneIndex.get(s.role as RoleId)!] + (LANE_H - h) / 2;
+        const p = { s, x, y: top, h, span, subs, hidden: all.length - subs.length, subY: top + h + SUB_GAP };
+        x += span + (COL_W - CARD_W);
+        return p;
+      });
+  });
+  const endX = $derived(placed.length ? placed[placed.length - 1].x + placed[placed.length - 1].span + (COL_W - CARD_W) : PAD);
 
   // Nodo final «Resultado»: en el carril «Tú», tras el último paso, cuando hay algo que ver.
   const RES_W = 268;
@@ -70,11 +93,27 @@
   const result = $derived.by(() => {
     if (!run || !placed.length || (run.status !== "aprobada" && run.status !== "revision")) return null;
     const lane = laneIndex.get("human") ?? lanes.length - 1;
-    return { x: PAD + placed.length * COL_W, y: lane * LANE_H + Math.max(8, (LANE_H - RES_H) / 2) };
+    return { x: endX, y: laneTop[lane] + Math.max(8, (LANE_H - RES_H) / 2) };
   });
 
-  const trackW = $derived(Math.max(PAD + placed.length * COL_W + (result ? RES_W : 0) + 40, 520));
-  const height = $derived(lanes.length * LANE_H);
+  const trackW = $derived(Math.max(endX + (result ? RES_W : 0) + 40, 520));
+  const height = $derived(laneH.reduce((a, b) => a + b, 0));
+
+  // Rama en ángulo recto con esquinas redondeadas: baja, gira hacia el subagente y baja.
+  function branch(sx: number, sy: number, ex: number, ey: number): string {
+    const my = (sy + ey) / 2;
+    const dx = ex - sx;
+    if (Math.abs(dx) < 1) return `M${sx} ${sy} L${ex} ${ey}`;
+    const r = Math.min(8, Math.abs(dx) / 2, (ey - sy) / 2);
+    const s = Math.sign(dx);
+    return `M${sx} ${sy} L${sx} ${my - r} Q${sx} ${my} ${sx + s * r} ${my} L${ex - s * r} ${my} Q${ex} ${my} ${ex} ${my + r} L${ex} ${ey}`;
+  }
+
+  // Un subagente solo va centrado bajo su agente; varios, en fila desde su borde izquierdo.
+  function subX(p: { x: number }, i: number, n = 0): number {
+    if (n === 1) return p.x + (CARD_W - SUB_W) / 2;
+    return p.x + i * (SUB_W + SUB_SP);
+  }
 
   // Decisión que viaja de un paso al siguiente.
   function decision(s: Step): string {
@@ -96,63 +135,52 @@
     return "";
   }
 
+  // Traspaso de un paso al siguiente. Si el paso lanzó subagentes, la flecha
+  // sigue recta a la altura de la tarjeta hasta rebasarlos y solo entonces gira,
+  // para no cruzar por encima de ellos.
+  function handoff(a: Placed, x2: number, y2: number) {
+    const x1 = a.x + CARD_W, y1 = a.y + a.h / 2;
+    const xs = a.x + a.span;
+    const bend = Math.max(30, (x2 - xs) * 0.6);
+    const straight = xs > x1 ? ` L${xs} ${y1}` : "";
+    return { d: `M${x1} ${y1}${straight} C${xs + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`, mx: (xs + x2) / 2, my: (y1 + y2) / 2 };
+  }
+
   type Link = { d: string; kind: "fwd" | "back" | "live"; mx: number; my: number; label: string };
   const links = $derived.by<Link[]>(() => {
     const out: Link[] = [];
     for (let i = 0; i + 1 < placed.length; i++) {
       const a = placed[i], b = placed[i + 1];
-      const x1 = a.x + CARD_W, y1 = a.y + a.h / 2;
-      const x2 = b.x - 5, y2 = b.y + b.h / 2;
       const back = a.s.status === "returned";
       const live = b.s.status === "running" || b.s.status === "waiting";
-      const bend = Math.max(30, (x2 - x1) * 0.6);
-      out.push({
-        d: `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
-        kind: back ? "back" : live ? "live" : "fwd",
-        mx: (x1 + x2) / 2,
-        my: (y1 + y2) / 2,
-        label: decision(a.s),
-      });
+      out.push({ ...handoff(a, b.x - 5, b.y + b.h / 2), kind: back ? "back" : live ? "live" : "fwd", label: decision(a.s) });
     }
     // Del último paso al resultado.
     if (result && placed.length) {
       const a = placed[placed.length - 1];
-      const x1 = a.x + CARD_W, y1 = a.y + a.h / 2;
-      const x2 = result.x - 5, y2 = result.y + RES_H / 2;
-      const bend = Math.max(30, (x2 - x1) * 0.6);
       out.push({
-        d: `M${x1} ${y1} C${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
+        ...handoff(a, result.x - 5, result.y + RES_H / 2),
         kind: run?.status === "aprobada" ? "fwd" : "live",
-        mx: (x1 + x2) / 2,
-        my: (y1 + y2) / 2,
         label: run?.status === "aprobada" ? (friendly ? "aplicado" : "fusionado") : "",
       });
     }
     return out;
   });
 
-  // Ramas hacia los subagentes: de la base de la tarjeta a cada nodo.
-  type SubNode = { key: string; sub: SubAgent; x: number; y: number; w: number; path: string; more: number };
+  // Ramas hacia los subagentes: de la base de la tarjeta a cada uno. Mientras
+  // trabaja, el encargo baja animado; al terminar, la flecha sube con lo que devolvió.
+  type SubNode = { key: string; stepId: string; sub: SubAgent; x: number; y: number; path: string; more: number };
   const subNodes = $derived.by<SubNode[]>(() => {
     const out: SubNode[] = [];
     for (const p of placed) {
       const n = p.subs.length;
       if (!n) continue;
-      const gap = 8;
-      const w = (CARD_W - gap * (n - 1)) / n;
       p.subs.forEach((sub, i) => {
-        const x = p.x + i * (w + gap);
+        const x = subX(p, i, n);
+        // Árbol: un tronco baja del agente y se abre en una rama hacia cada subagente.
         const sx = p.x + CARD_W / 2, sy = p.y + p.h;
-        const ex = x + w / 2, ey = p.subY;
-        out.push({
-          key: p.s.id + sub.id,
-          sub,
-          x,
-          y: p.subY,
-          w,
-          path: `M${sx} ${sy} C${sx} ${sy + SUB_GAP * 0.8}, ${ex} ${ey - SUB_GAP * 0.8}, ${ex} ${ey}`,
-          more: i === 0 ? p.hidden : 0,
-        });
+        const ex = x + SUB_W / 2, ey = p.subY - 2;
+        out.push({ key: p.s.id + sub.id, stepId: p.s.id, sub, x, y: p.subY, path: branch(sx, sy, ex, ey), more: i === 0 ? p.hidden : 0 });
       });
     }
     return out;
@@ -172,7 +200,7 @@
   let scroller: HTMLDivElement | undefined = $state();
   let lastCount = 0;
   $effect(() => {
-    const n = placed.length + (result ? 1 : 0);
+    const n = placed.length + subNodes.length + (result ? 1 : 0); // también cuando aparece un subagente
     if (scroller && n > lastCount) {
       const el = scroller;
       requestAnimationFrame(() => el.scrollTo({ left: el.scrollWidth, behavior: lastCount === 0 ? "auto" : "smooth" }));
@@ -184,11 +212,11 @@
 <div class="canvas dot-grid" bind:this={scroller} bind:clientHeight={availH}>
   <div class="inner" style="height:{height}px">
     <div class="heads" style="width:{HEAD_W}px">
-      {#each lanes as lane (lane)}
+      {#each lanes as lane, i (lane)}
         {@const st = laneState.get(lane)}
         {@const live = st?.status === "running"}
         {@const act = st ? activity.get(st.id) : undefined}
-        <div class="head ph-{st?.phase ?? 'queued'}" class:idle={!st} class:live style="height:{LANE_H}px">
+        <div class="head ph-{st?.phase ?? 'queued'}" class:idle={!st} class:live style="height:{laneH[i]}px">
           <Glyph kind={ROLES[lane].glyph} phase={st?.phase ?? "queued"} idle={!st} size={46} />
           <div class="head-text">
             <strong>{roleName(lane, friendly)}</strong>
@@ -210,7 +238,7 @@
     <div class="track" style="width:{trackW}px">
       {#each lanes as lane, i (lane)}
         {@const st = laneState.get(lane)}
-        <div class="lane-bg ph-{st?.phase ?? 'queued'}" class:live={st?.status === "running" || st?.status === "waiting"} style="top:{i * LANE_H}px;height:{LANE_H}px"></div>
+        <div class="lane-bg ph-{st?.phase ?? 'queued'}" class:live={st?.status === "running" || st?.status === "waiting"} style="top:{laneTop[i]}px;height:{laneH[i]}px"></div>
       {/each}
 
       <svg class="links" width={trackW} height={height} aria-hidden="true">
@@ -230,8 +258,18 @@
           {/if}
         {/each}
         {#each subNodes as n (n.key)}
-          <path d={n.path} class="sublink" class:running={n.sub.status === "running"} />
+          {#if n.sub.status === "running"}
+            <!-- el encargo baja al subagente mientras trabaja -->
+            <path d={n.path} class="sublink running" />
+            <circle r="2.6" class="sub-particle"><animateMotion dur="1.3s" repeatCount="indefinite" path={n.path} /></circle>
+          {:else}
+            <!-- al terminar, su respuesta sube al agente que lo lanzó -->
+            <path d={n.path} class="sublink back" class:err={n.sub.status === "error"} marker-start="url(#mc-arrow-sub)" />
+          {/if}
         {/each}
+        <marker id="mc-arrow-sub" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M1 1L9 5L1 9z" class="arrow-sub" />
+        </marker>
       </svg>
 
       {#each links as l, i (i)}
@@ -249,20 +287,9 @@
       {/each}
 
       {#each subNodes as n (n.key)}
-        <button
-          class="subnode"
-          class:running={n.sub.status === "running"}
-          class:err={n.sub.status === "error"}
-          style="left:{n.x}px;top:{n.y}px;width:{n.w}px;height:{SUB_H}px"
-          title={`${n.sub.kind ? n.sub.kind + " · " : ""}${n.sub.title}${n.sub.last ? "\n" + n.sub.last : ""}`}
-          onclick={() => onselect(placed.find((p) => n.key.startsWith(p.s.id))!.s.id)}
-        >
-          <Glyph kind="sonar" phase={n.sub.status === "running" ? "executing" : n.sub.status === "error" ? "returned" : "done"} size={18} badge={false} />
-          <span class="ellipsis grow">{n.sub.title}</span>
-          {#if n.sub.status === "running" && !friendly && n.sub.tools}<span class="n mono">{n.sub.tools}</span>{/if}
-          {#if n.sub.status === "done"}<span class="ok">✓</span>{/if}
-          {#if n.more}<span class="more">+{n.more}</span>{/if}
-        </button>
+        <div class="sub-slot" style="left:{n.x}px;top:{n.y}px">
+          <SubAgentCard sub={n.sub} width={SUB_W} height={SUB_H} more={n.more} {friendly} onselect={() => onselect(n.stepId)} />
+        </div>
       {/each}
 
       {#if result && run}
@@ -308,8 +335,12 @@
   .arrow-live { fill: var(--ph-executing); }
   .arrow-back { fill: var(--ph-returned); }
   .particle { fill: var(--ph-executing); }
-  .sublink { fill: none; stroke: var(--line-2); stroke-width: 1.5; stroke-dasharray: 3 4; }
-  .sublink.running { stroke: var(--ph-analyzing); animation: mc-dash .8s linear infinite; }
+  .sublink { fill: none; stroke-width: 1.6; stroke-linecap: round; }
+  .sublink.running { stroke: var(--ph-analyzing); stroke-dasharray: 3 4; animation: mc-dash .8s linear infinite; }
+  .sublink.back { stroke: var(--text-3); }
+  .sublink.back.err { stroke: var(--ph-returned); }
+  .arrow-sub { fill: var(--text-3); }
+  .sub-particle { fill: var(--ph-analyzing); }
 
   .pill-dec {
     position: absolute;
@@ -331,30 +362,8 @@
   .slot { position: absolute; z-index: 2; transition: top .35s var(--ease-out), height .35s var(--ease-out); }
   .slot :global(.card-step) { left: 0; top: 0; }
 
-  .subnode {
-    position: absolute;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 0 8px 0 5px;
-    font: inherit;
-    font-size: 11px;
-    color: var(--text-2);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    cursor: pointer;
-    min-width: 0;
-    animation: mc-pop .4s var(--ease-spring) both;
-    transition: color .3s, background-color .3s;
-  }
-  .subnode.running { color: var(--text); background: var(--surface); box-shadow: var(--shadow-s); }
-  .subnode.err { color: var(--bad); }
-  .subnode .grow { min-width: 0; }
-  .subnode .n { font-size: 10px; color: var(--text-3); }
-  .subnode .ok { color: var(--ok); font-weight: 700; font-size: 11px; }
-  .subnode .more { font-size: 10px; color: var(--text-3); }
+  .sub-slot { position: absolute; z-index: 2; }
+  .sub-slot :global(.sub-card) { left: 0; top: 0; }
 
   .result-slot { position: absolute; z-index: 3; }
   .empty { position: absolute; top: 50%; transform: translateY(-50%); color: var(--text-3); font-size: 13px; max-width: 420px; }

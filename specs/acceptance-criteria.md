@@ -11,7 +11,7 @@ Formato: *Dado / Cuando / Entonces*. La columna **Verificación** indica la prue
 | 1.2 | Dado que las pruebas fallan, cuando quedan correcciones disponibles, entonces el trabajo vuelve al programador con la salida y se ve el enlace "fallan pruebas" | `TestEndToEnd` · demo |
 | 1.3 | Dado un rol de solo lectura, entonces su comando de Claude Code no permite editar ni ejecutar shell | `TestArgsPermissionsByRole` |
 | 1.4 | Dado el stream de Claude Code, entonces se traducen mensajes, herramientas, subagentes y límites a eventos | `TestParse` |
-| 1.5 | Dado que el programador lanza subagentes, entonces aparecen bajo su tarjeta y se marcan al terminar | demo |
+| 1.5 | Dado que un agente lanza subagentes, entonces cada uno aparece bajo su tarjeta con sus acciones en vivo y, al terminar, con lo que le devolvió | `TestStreamSubagentResult`, demo |
 
 ## CA-2 · Compuerta humana (RN-10…RN-13)
 

@@ -687,10 +687,11 @@ func (r *Runner) runClaude(ctx context.Context, a *active, run *store.Run, s *st
 	a.setKill(func() { procx.KillTree(cmd) })
 
 	var result *claude.Result
+	var stream claude.Stream // recuerda los subagentes para guardar lo que devuelven
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 1024*1024), 16*1024*1024)
 	for sc.Scan() {
-		evs, res, perr := claude.Parse(sc.Bytes())
+		evs, res, perr := stream.Parse(sc.Bytes())
 		if perr != nil {
 			continue // línea no JSON: se ignora
 		}
