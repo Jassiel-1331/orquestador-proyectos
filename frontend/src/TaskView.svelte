@@ -19,7 +19,8 @@
   let runs = $state<Run[]>([]);
   let runId = $state<string | null>(null);
   let steps = $state<Step[]>([]);
-  let events = $state<MCEvent[]>([]);
+  // $state.raw: los eventos no se editan, solo se añaden; así Svelte no envuelve cada uno.
+  let events = $state.raw<MCEvent[]>([]);
   let selectedId = $state<string | null>(null);
   let follow = $state(true); // seguir automáticamente al paso activo
   let error = $state("");
@@ -105,8 +106,20 @@
   onMount(() => {
     loadTask();
     const t = setInterval(() => (now = Date.now()), 1000);
+    // Los eventos llegan en ráfagas; se agrupan y la vista se recalcula como mucho una vez
+    // por cuadro, para que las animaciones no se entrecorten.
+    let pending: MCEvent[] = [];
+    let frame = 0;
+    const flush = () => {
+      frame = 0;
+      const batch = pending.filter((e) => e.runId === runId);
+      pending = [];
+      if (batch.length) events = events.concat(batch);
+    };
     const offEv = onEvent((e) => {
-      if (e.runId === runId) events = [...events, e];
+      if (e.runId !== runId) return;
+      pending.push(e);
+      if (!frame) frame = requestAnimationFrame(flush);
     });
     const offCh = onChanged(async (c) => {
       if (c.taskId !== taskId) return;
@@ -121,6 +134,7 @@
     });
     return () => {
       clearInterval(t);
+      if (frame) cancelAnimationFrame(frame);
       offEv();
       offCh();
     };
