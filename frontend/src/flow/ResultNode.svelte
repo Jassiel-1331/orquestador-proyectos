@@ -38,6 +38,10 @@
   let error = $state("");
 
   const active = $derived(st?.state === "starting" || st?.state === "running");
+  // Corto cuando ya está en marcha: la dirección se ve justo encima.
+  const label = $derived(
+    st?.url && st.state === "running" ? "Abrir" : st?.state === "starting" ? "Arrancando…" : approved ? "Ver en el navegador" : "Probar esta versión"
+  );
 
   onMount(() => {
     api.GetPreview(key).then((s) => (st = s)).catch(() => {});
@@ -114,11 +118,9 @@
   {/if}
 
   <div class="actions">
-    <button class="btn sm primary grow" onclick={view} disabled={st?.state === "starting" && !st?.url}>
+    <button class="btn sm primary grow main" onclick={view} disabled={st?.state === "starting" && !st?.url} title={label}>
       <Icon name="play" size={13} />
-      {#if st?.url && st.state === "running"}Abrir en el navegador
-      {:else if st?.state === "starting"}Arrancando…
-      {:else}{approved ? "Ver en el navegador" : "Probar esta versión"}{/if}
+      <span class="ellipsis">{label}</span>
     </button>
     {#if active}
       <button class="btn sm ghost" onclick={stop} title="Detener"><Icon name="stop" size={13} /></button>
@@ -150,4 +152,8 @@
   .state.bad { color: var(--bad); }
   .actions { display: flex; gap: 6px; align-items: center; }
   .actions .grow { justify-content: center; }
+  /* El texto nunca se sale del botón: se recorta con «…» y los botones de al lado no se encogen. */
+  .actions .main { overflow: hidden; }
+  .actions .main :global(svg) { flex-shrink: 0; }
+  .actions > :not(.main) { flex-shrink: 0; }
 </style>
