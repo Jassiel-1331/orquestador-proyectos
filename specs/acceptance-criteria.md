@@ -3,7 +3,7 @@
 Formato: *Dado / Cuando / Entonces*. La columna **Verificación** indica la prueba automatizada
 (`go test ./internal/...`, corre en CI en cada PR) o la verificación manual en la demo.
 
-## CA-1 · Equipo de agentes (RN-01…RN-05)
+## CA-1 · Equipo de agentes (RN-01…RN-08)
 
 | # | Criterio | Verificación |
 |---|---|---|
@@ -12,6 +12,7 @@ Formato: *Dado / Cuando / Entonces*. La columna **Verificación** indica la prue
 | 1.3 | Dado un rol de solo lectura, entonces su comando de Claude Code no permite editar ni ejecutar shell | `TestArgsPermissionsByRole` |
 | 1.4 | Dado el stream de Claude Code, entonces se traducen mensajes, herramientas, subagentes y límites a eventos | `TestParse` |
 | 1.5 | Dado que un agente lanza subagentes, entonces cada uno aparece bajo su tarjeta con sus acciones en vivo y, al terminar, con lo que le devolvió | `TestStreamSubagentResult`, demo |
+| 1.6 | Dado una tarea que pide una convención o un diseño cubierto por una skill, entonces el planificador la elige con su motivo, el programador la sigue y el plan la muestra; los nombres inventados se descartan y con el ajuste «no» no hay skills | `TestSkillsEndToEnd`, `TestCatalogPluginEndToEnd` (Claude real), `TestResolveSkills`, `TestSkillsFor`, `TestSkillsArgsAndStream`, `TestDiscover`, `TestPrepare`, demo |
 
 ## CA-2 · Compuerta humana (RN-10…RN-13)
 

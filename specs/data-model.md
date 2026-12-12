@@ -21,6 +21,7 @@ erDiagram
     text base_branch
     text test_command
     text run_command
+    text skills "catalogo | instaladas | no (RN-08)"
     int use_planner
     int use_reviewer
     int max_fixes

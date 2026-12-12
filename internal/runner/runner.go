@@ -108,6 +108,7 @@ type Plan struct {
 	Pasos    []string `json:"pasos"`
 	Archivos []string `json:"archivos"`
 	Riesgos  []string `json:"riesgos"`
+	Skills   []PlanSkill `json:"skills,omitempty"` // skills que el programador debe seguir
 }
 
 type Review struct {
@@ -121,14 +122,15 @@ type Finding struct {
 	Detalle   string `json:"detalle"`
 }
 
-const planSchema = `{"type":"object","properties":{"resumen":{"type":"string","description":"Enfoque en 1-2 frases"},"pasos":{"type":"array","items":{"type":"string"},"description":"3 a 6 pasos concretos"},"archivos":{"type":"array","items":{"type":"string"},"description":"Archivos que probablemente cambien"},"riesgos":{"type":"array","items":{"type":"string"}}},"required":["resumen","pasos","archivos","riesgos"]}`
+const planSchema = `{"type":"object","properties":{"resumen":{"type":"string","description":"Enfoque en 1-2 frases"},"pasos":{"type":"array","items":{"type":"string"},"description":"3 a 6 pasos concretos"},"archivos":{"type":"array","items":{"type":"string"},"description":"Archivos que probablemente cambien"},"riesgos":{"type":"array","items":{"type":"string"}},"skills":{"type":"array","description":"Skills que el programador debe seguir (máximo 3; vacío si ninguna aporta)","items":{"type":"object","properties":{"nombre":{"type":"string"},"motivo":{"type":"string"}},"required":["nombre","motivo"]}}},"required":["resumen","pasos","archivos","riesgos"]}`
 
 const reviewSchema = `{"type":"object","properties":{"veredicto":{"type":"string","enum":["aprobado","cambios"]},"resumen":{"type":"string","description":"Conclusión en 1-2 frases"},"hallazgos":{"type":"array","items":{"type":"object","properties":{"severidad":{"type":"string","enum":["alta","media","baja"]},"detalle":{"type":"string"}},"required":["severidad","detalle"]}}},"required":["veredicto","resumen","hallazgos"]}`
 
 // step es un paso en curso con su detalle decodificado.
 type step struct {
 	store.Step
-	d Detail
+	d      Detail
+	skills []string // skills que el agente tenía disponibles (según el CLI al iniciar)
 }
 
 func (r *Runner) newStep(run *store.Run, role, title string, iteration int, d Detail) *step {
@@ -458,21 +460,34 @@ func (r *Runner) pipeline(run store.Run, proj store.Project, task store.Task, j 
 		model = r.cfg.Model
 	}
 
+	ts := skillsFor(proj, task)
 	var plan *Plan
 	if j.fresh && proj.UsePlanner {
-		plan = r.planStep(ctx, a, &run, task, model)
+		plan = r.planStep(ctx, a, &run, task, model, ts)
 		if a.wasCanceled() {
 			r.cancelRun(run)
 			return
 		}
+	} else if !j.fresh && !ts.off {
+		// Tras una devolución se reanuda la sesión: las skills del plan siguen vigentes.
+		if p := r.lastPlan(run.ID); p != nil {
+			ts.chosen = p.Skills
+		}
 	}
+	if plan != nil {
+		ts.chosen = plan.Skills
+	}
+	if err := ts.prepare(filepath.Join(filepath.Dir(r.wtRoot), "skills", run.ID)); err != nil {
+		r.event(run, "", "skills.error", "No se pudieron cargar las skills del catálogo: "+clip(err.Error(), 160), nil)
+	}
+	defer ts.cleanup()
 
 	reason, from := j.reason, j.from
 	fixes := 0
 	note := ""
 	for {
 		iter := r.countRole(run.ID, store.RoleImplement) + 1
-		if !r.implementStep(ctx, a, &run, task, plan, reason, from, iter, model) {
+		if !r.implementStep(ctx, a, &run, task, plan, reason, from, iter, model, ts) {
 			if a.wasCanceled() {
 				r.cancelRun(run)
 			} else {
@@ -503,7 +518,7 @@ func (r *Runner) pipeline(run store.Run, proj store.Project, task store.Task, j 
 		}
 
 		if proj.UseReviewer {
-			rev, s := r.reviewStep(ctx, a, &run, task, model)
+			rev, s := r.reviewStep(ctx, a, &run, task, model, ts)
 			if a.wasCanceled() {
 				r.cancelRun(run)
 				return
@@ -539,10 +554,10 @@ func (r *Runner) pipeline(run store.Run, proj store.Project, task store.Task, j 
 	r.event(run, h.ID, "run.review", "Lista para tu revisión", map[string]any{"diffStat": stat})
 }
 
-func (r *Runner) planStep(ctx context.Context, a *active, run *store.Run, task store.Task, model string) *Plan {
+func (r *Runner) planStep(ctx context.Context, a *active, run *store.Run, task store.Task, model string, ts *teamSkills) *Plan {
 	s := r.newStep(run, store.RolePlan, "Plan", 1, Detail{})
 	r.event(*run, s.ID, "handoff", "Tarea → planificador", nil)
-	res, err := r.runClaude(ctx, a, run, s, planPrompt(task), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: planSchema, AddDirs: refDirs(task)})
+	res, err := r.runClaude(ctx, a, run, s, planPrompt(task, !ts.off, ts.catalog), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: planSchema, AddDirs: refDirs(task), NoSkills: ts.off})
 	r.addCost(run, s, res)
 	if a.wasCanceled() {
 		r.closeStep(*run, s, store.StepCanceled, "Cancelado")
@@ -554,12 +569,25 @@ func (r *Runner) planStep(ctx context.Context, a *active, run *store.Run, task s
 		r.closeStep(*run, s, store.StepWarn, "Sin plan; el programador planificará por su cuenta")
 		return nil
 	}
+	// Solo valen las skills que existen: instaladas (según el CLI) o del catálogo ofrecido.
+	if ts.off {
+		p.Skills = nil
+	} else {
+		p.Skills = ts.resolve(p.Skills, s.skills)
+	}
+	if len(p.Skills) > 0 {
+		names := make([]string, len(p.Skills))
+		for i, k := range p.Skills {
+			names[i] = k.Nombre
+		}
+		r.event(*run, s.ID, "skills.selected", "Skills para el programador: "+strings.Join(names, ", "), map[string]any{"skills": p.Skills})
+	}
 	s.d.Plan = &p
 	r.closeStep(*run, s, store.StepOK, p.Resumen)
 	return &p
 }
 
-func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, task store.Task, plan *Plan, reason, from string, iter int, model string) bool {
+func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, task store.Task, plan *Plan, reason, from string, iter int, model string, ts *teamSkills) bool {
 	title := "Implementación"
 	if iter > 1 {
 		title = fmt.Sprintf("Corrección %d", iter-1)
@@ -573,14 +601,21 @@ func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, t
 	default:
 		r.event(*run, s.ID, "handoff", "Tarea → programador", nil)
 	}
-	prompt := implementPrompt(task, plan)
+	skillsBlock := ""
+	if !ts.off {
+		skillsBlock = skillsWorkBlock(ts.chosen, ts.invoke)
+	}
+	prompt := implementPrompt(task, plan, skillsBlock)
 	resume := ""
 	if reason != "" && run.SessionID != "" {
 		prompt, resume = fixPrompt(from, reason), run.SessionID
 	} else if reason != "" {
 		prompt += "\n\n## Corrección pedida\n" + reason
 	}
-	res, err := r.runClaude(ctx, a, run, s, prompt, claude.Options{MaxTurns: r.cfg.MaxTurns, Model: model, ResumeSession: resume, AddDirs: refDirs(task)})
+	if len(ts.chosen) > 0 && resume == "" {
+		r.event(*run, s.ID, "skills.loaded", "Sigue las skills: "+strings.Join(ts.names(), ", "), map[string]any{"skills": ts.names()})
+	}
+	res, err := r.runClaude(ctx, a, run, s, prompt, claude.Options{MaxTurns: r.cfg.MaxTurns, Model: model, ResumeSession: resume, AddDirs: refDirs(task), PluginDirs: ts.plugins, NoSkills: ts.off})
 	r.addCost(run, s, res)
 	if res != nil && res.SessionID != "" {
 		run.SessionID = res.SessionID
@@ -651,12 +686,12 @@ func (r *Runner) testStep(ctx context.Context, a *active, runp *store.Run, line 
 	return ok, s
 }
 
-func (r *Runner) reviewStep(ctx context.Context, a *active, run *store.Run, task store.Task, model string) (*Review, *step) {
+func (r *Runner) reviewStep(ctx context.Context, a *active, run *store.Run, task store.Task, model string, ts *teamSkills) (*Review, *step) {
 	iter := r.countRole(run.ID, store.RoleReview) + 1
 	s := r.newStep(run, store.RoleReview, "Revisión", iter, Detail{})
 	r.event(*run, s.ID, "handoff", "Programador → revisor", nil)
 	diff, _ := gitx.Diff(ctx, run.WorktreePath, run.BaseCommit)
-	res, err := r.runClaude(ctx, a, run, s, reviewPrompt(task, run.Feedback, diff), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: reviewSchema, AddDirs: refDirs(task)})
+	res, err := r.runClaude(ctx, a, run, s, reviewPrompt(task, run.Feedback, diff, ts.chosen, ts.invoke), claude.Options{MaxTurns: 14, Model: model, ReadOnly: true, JSONSchema: reviewSchema, AddDirs: refDirs(task), PluginDirs: ts.plugins, NoSkills: ts.off})
 	r.addCost(run, s, res)
 	if a.wasCanceled() {
 		r.closeStep(*run, s, store.StepCanceled, "Cancelado")
@@ -696,8 +731,11 @@ func (r *Runner) runClaude(ctx context.Context, a *active, run *store.Run, s *st
 			continue // línea no JSON: se ignora
 		}
 		for _, e := range evs {
-			if e.Type == "agent.started" && s.SessionID == "" {
-				if sid, _ := e.Payload["sessionId"].(string); sid != "" {
+			if e.Type == "agent.started" {
+				if list, ok := e.Payload["skills"].([]string); ok {
+					s.skills = list
+				}
+				if sid, _ := e.Payload["sessionId"].(string); sid != "" && s.SessionID == "" {
 					s.SessionID = sid
 					r.st.SaveStep(s.Step)
 				}

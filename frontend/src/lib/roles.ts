@@ -123,4 +123,14 @@ const TOOL_FRIENDLY: Record<string, string> = {
   TodoWrite: "Organizando pendientes",
   StructuredOutput: "Entregando resultado",
 };
-export const toolFriendly = (tool: string) => TOOL_FRIENDLY[tool] ?? "Trabajando";
+/** Nombre legible de una skill ("mc-catalogo:frontend-design" → "frontend-design"). */
+export const skillName = (s: string) => s.split(":").pop() || s;
+
+/** Skill pedida en el input (JSON, quizá recortado) de la herramienta Skill. */
+export const skillOf = (input: unknown) => /"skill"\s*:\s*"([^"]+)"/.exec(String(input ?? ""))?.[1] ?? "";
+
+export const toolFriendly = (tool: string, input?: unknown) => {
+  if (tool !== "Skill") return TOOL_FRIENDLY[tool] ?? "Trabajando";
+  const s = skillOf(input);
+  return s ? `Sigue la guía «${skillName(s)}»` : "Consulta una guía (skill)";
+};

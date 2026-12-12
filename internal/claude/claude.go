@@ -20,6 +20,8 @@ type Options struct {
 	ReadOnly      bool     // sin edición de archivos (planificador y revisor)
 	JSONSchema    string   // si se indica, la respuesta final llega como salida estructurada
 	AddDirs       []string // carpetas extra que el agente puede leer (p. ej. la del documento de referencia)
+	PluginDirs    []string // plugins cargados solo para esta ejecución (skills del catálogo)
+	NoSkills      bool     // sin skills ni comandos (la persona las desactivó en el proyecto)
 }
 
 // ReadOnlyTools son las herramientas que se le quitan a un agente de solo lectura.
@@ -42,6 +44,14 @@ func Args(o Options) []string {
 		if d != "" {
 			args = append(args, "--add-dir", d)
 		}
+	}
+	for _, d := range o.PluginDirs {
+		if d != "" {
+			args = append(args, "--plugin-dir", d)
+		}
+	}
+	if o.NoSkills {
+		args = append(args, "--disable-slash-commands")
 	}
 	if o.MaxTurns > 0 {
 		args = append(args, "--max-turns", fmt.Sprint(o.MaxTurns))
@@ -84,10 +94,11 @@ type contentBlock struct {
 }
 
 type line struct {
-	Type      string `json:"type"`
-	Subtype   string `json:"subtype"`
-	SessionID string `json:"session_id"`
-	Model     string `json:"model"`
+	Type      string   `json:"type"`
+	Subtype   string   `json:"subtype"`
+	SessionID string   `json:"session_id"`
+	Model     string   `json:"model"`
+	Skills    []string `json:"skills"` // skills que el agente puede usar (init)
 	Message   *struct {
 		Content []contentBlock `json:"content"`
 	} `json:"message"`
@@ -154,7 +165,7 @@ func parse(raw []byte, subs map[string]bool) ([]Event, *Result, error) {
 				sum += " · " + l.Model
 			}
 			return []Event{{Type: "agent.started", Summary: sum,
-				Payload: map[string]any{"sessionId": l.SessionID, "model": l.Model}}}, nil, nil
+				Payload: map[string]any{"sessionId": l.SessionID, "model": l.Model, "skills": l.Skills}}}, nil, nil
 		}
 	case "assistant":
 		if l.Message == nil {
@@ -245,7 +256,7 @@ func parse(raw []byte, subs map[string]bool) ([]Event, *Result, error) {
 func toolSummary(name string, input json.RawMessage) string {
 	var m map[string]any
 	_ = json.Unmarshal(input, &m)
-	for _, k := range []string{"description", "file_path", "command", "pattern", "path", "url", "prompt"} {
+	for _, k := range []string{"skill", "description", "file_path", "command", "pattern", "path", "url", "prompt"} {
 		if v, ok := m[k].(string); ok && v != "" {
 			return name + " · " + clip(v, 140)
 		}

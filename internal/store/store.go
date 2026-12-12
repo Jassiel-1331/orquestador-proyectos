@@ -67,6 +67,7 @@ type Project struct {
 	MaxFixes    int    `json:"maxFixes"`   // correcciones automáticas antes de pedir ayuda humana
 	Model       string `json:"model"`      // modelo de Claude ("" = el del CLI)
 	RunCommand  string `json:"runCommand"` // cómo levantar el proyecto ("" = detectarlo)
+	Skills      string `json:"skills"`     // qué skills usa el equipo: catalogo | instaladas | no
 	CreatedAt   string `json:"createdAt"`
 }
 
@@ -202,6 +203,7 @@ CREATE INDEX IF NOT EXISTS idx_steps_run ON steps(run_id, seq);
 		{"tasks", "reference", "TEXT NOT NULL DEFAULT ''"},
 		{"projects", "run_command", "TEXT NOT NULL DEFAULT ''"},
 		{"runs", "merge_commit", "TEXT NOT NULL DEFAULT ''"},
+		{"projects", "skills", "TEXT NOT NULL DEFAULT 'catalogo'"},
 	}
 	for _, a := range adds {
 		if err := s.addColumn(a.table, a.col, a.def); err != nil {
@@ -237,22 +239,25 @@ func NewID() string { return uuid.NewString() }
 
 // ---------- Proyectos ----------
 
-const projectCols = `id,name,repo_path,base_branch,test_command,use_planner,use_reviewer,max_fixes,model,run_command,created_at`
+const projectCols = `id,name,repo_path,base_branch,test_command,use_planner,use_reviewer,max_fixes,model,run_command,skills,created_at`
 
 func scanProject(r interface{ Scan(...any) error }, p *Project) error {
-	return r.Scan(&p.ID, &p.Name, &p.RepoPath, &p.BaseBranch, &p.TestCommand, &p.UsePlanner, &p.UseReviewer, &p.MaxFixes, &p.Model, &p.RunCommand, &p.CreatedAt)
+	return r.Scan(&p.ID, &p.Name, &p.RepoPath, &p.BaseBranch, &p.TestCommand, &p.UsePlanner, &p.UseReviewer, &p.MaxFixes, &p.Model, &p.RunCommand, &p.Skills, &p.CreatedAt)
 }
 
 func (s *Store) CreateProject(p *Project) error {
 	p.ID, p.CreatedAt = NewID(), Now()
-	_, err := s.db.Exec(`INSERT INTO projects(`+projectCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-		p.ID, p.Name, p.RepoPath, p.BaseBranch, p.TestCommand, p.UsePlanner, p.UseReviewer, p.MaxFixes, p.Model, p.RunCommand, p.CreatedAt)
+	if p.Skills == "" {
+		p.Skills = "catalogo"
+	}
+	_, err := s.db.Exec(`INSERT INTO projects(`+projectCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+		p.ID, p.Name, p.RepoPath, p.BaseBranch, p.TestCommand, p.UsePlanner, p.UseReviewer, p.MaxFixes, p.Model, p.RunCommand, p.Skills, p.CreatedAt)
 	return err
 }
 
 func (s *Store) UpdateProject(p Project) error {
-	_, err := s.db.Exec(`UPDATE projects SET name=?, base_branch=?, test_command=?, use_planner=?, use_reviewer=?, max_fixes=?, model=?, run_command=? WHERE id=?`,
-		p.Name, p.BaseBranch, p.TestCommand, p.UsePlanner, p.UseReviewer, p.MaxFixes, p.Model, p.RunCommand, p.ID)
+	_, err := s.db.Exec(`UPDATE projects SET name=?, base_branch=?, test_command=?, use_planner=?, use_reviewer=?, max_fixes=?, model=?, run_command=?, skills=? WHERE id=?`,
+		p.Name, p.BaseBranch, p.TestCommand, p.UsePlanner, p.UseReviewer, p.MaxFixes, p.Model, p.RunCommand, p.Skills, p.ID)
 	return err
 }
 

@@ -20,6 +20,7 @@ Mission Control no tiene API web pública. Expone tres superficies:
 | `CreateProject(name, path, baseBranch, testCommand, runCommand) Project` | Registra una carpeta (la prepara si hace falta, RN-30) |
 | `CreateNewProject(parent, name, description, start) NewProjectResult` | Proyecto desde cero (RN-31) |
 | `DetectCommands(projectID) Detection` | Comandos de pruebas, levantar e instalación detectados |
+| `ListSkills(projectID) Inventory` | Skills instaladas (repositorio y personales) y del catálogo de plugins (RN-08) |
 | `ListTasks(projectID)`, `CreateTask(...)`, `UpdateTask(...)`, `DeleteTask(id)` | CRUD de tareas |
 | `DraftTasksFromDocument(projectID, path, hint) DraftResult` | Propone tareas a partir de un PDF/Markdown/imagen |
 | `StartTask(taskID) Run` | Nuevo intento (worktree + equipo) |
@@ -49,11 +50,14 @@ Tipos de `store.Event.type`:
 | Intento | `run.started`, `run.review`, `run.approved`, `run.returned`, `run.discarded`, `run.failed`, `run.canceled`, `run.interrupted` |
 | Equipo | `handoff.returned` (pruebas/revisor → programador), `test.started`, `test.finished` |
 | Agente (stream de Claude Code) | `agent.started`, `agent.message`, `tool.started`, `tool.finished`, `agent.delegated` (subagente), `agent.limits`, `agent.finished` |
+| Skills | `skills.selected` (el planificador eligió), `skills.loaded` (el programador las sigue), `skills.error` (no se pudo preparar el catálogo) |
 
 `tool.started` y `agent.delegated` llevan `toolUseId` y `parentToolUseId` en `payload`, con
 lo que la interfaz reconstruye qué subagente hizo cada acción. Cuando termina un subagente, su
 `tool.finished` lleva además `result`: lo que le devolvió al agente que lo lanzó (hasta 600
 caracteres, sin identificadores ni consumo).
+`agent.started` lleva `skills`: las que el agente tiene disponibles según el CLI. El plan
+(`Detail.plan`) lleva `skills: [{nombre, motivo, fuente}]`, con `fuente` `instalada` o `catalogo`.
 
 ## 3. Servidor MCP
 

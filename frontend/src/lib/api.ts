@@ -13,8 +13,9 @@ import type {
 import type { Status as PreviewStatus } from "../../bindings/missioncontrol/internal/preview";
 import type { Detection } from "../../bindings/missioncontrol/internal/projectx";
 import type { RepoInfo } from "../../bindings/missioncontrol";
+import type { Inventory, Skill } from "../../bindings/missioncontrol/internal/skills";
 
-export type { Detection, MCEvent, PreviewStatus, Project, ProjectSummary, RepoInfo, Run, Step, Task };
+export type { Detection, Inventory, MCEvent, Skill, PreviewStatus, Project, ProjectSummary, RepoInfo, Run, Step, Task };
 export type PreviewLine = { key: string; text: string };
 export type Changed = { projectId: string; taskId: string; runId: string };
 
@@ -85,7 +86,7 @@ export type Detail = {
   reason?: string;
   from?: string;
   result?: string;
-  plan?: { resumen: string; pasos: string[]; archivos: string[]; riesgos: string[] };
+  plan?: { resumen: string; pasos: string[]; archivos: string[]; riesgos: string[]; skills?: { nombre: string; motivo: string; fuente?: string }[] };
   review?: { veredicto: string; resumen: string; hallazgos: { severidad: string; detalle: string }[] };
   command?: string;
   exitCode?: number;

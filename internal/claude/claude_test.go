@@ -93,3 +93,23 @@ func TestArgsPermissionsByRole(t *testing.T) {
 		t.Errorf("sesión y modelo: %s", rw)
 	}
 }
+
+// RN-08: las skills del catálogo se cargan con --plugin-dir; con el ajuste «no», sin skills.
+// El evento de inicio informa qué skills tiene el agente y el uso de una se resume con su nombre.
+func TestSkillsArgsAndStream(t *testing.T) {
+	a := strings.Join(Args(Options{PluginDirs: []string{`C:\tmp\mc-catalogo`}}), " ")
+	if !strings.Contains(a, `--plugin-dir C:\tmp\mc-catalogo`) || strings.Contains(a, "--disable-slash-commands") {
+		t.Fatalf("args = %s", a)
+	}
+	if a := strings.Join(Args(Options{NoSkills: true}), " "); !strings.Contains(a, "--disable-slash-commands") {
+		t.Fatalf("sin skills: %s", a)
+	}
+	evs, _, _ := Parse([]byte(`{"type":"system","subtype":"init","session_id":"s1","model":"haiku","skills":["convenciones","mc-catalogo:frontend-design"]}`))
+	if got, _ := evs[0].Payload["skills"].([]string); len(got) != 2 || got[1] != "mc-catalogo:frontend-design" {
+		t.Fatalf("skills del init = %v", evs[0].Payload["skills"])
+	}
+	evs, _, _ = Parse([]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"mc-catalogo:frontend-design"}}]}}`))
+	if len(evs) != 1 || evs[0].Summary != "Skill · mc-catalogo:frontend-design" {
+		t.Fatalf("resumen = %+v", evs)
+	}
+}
