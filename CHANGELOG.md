@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 semántico. Los enlaces apuntan a issues y PRs de
 [Jassiel-1331/orquestador-proyectos](https://github.com/Jassiel-1331/orquestador-proyectos).
 
+## [1.2.1] — 2026-12-11
+
+### Corregido
+- **Animaciones entrecortadas durante una ejecución**: cada evento de los agentes recalculaba
+  toda la vista. Ahora los eventos se agrupan y la vista se actualiza como mucho una vez por
+  cuadro. Con 3000 eventos y 25 por segundo: de 27 a 60 fps y sin cuadros lentos.
+- El texto del botón de la tarjeta de resultado ya no se sale del botón.
+  ([#31](https://github.com/Jassiel-1331/orquestador-proyectos/pull/31))
+
 ## [1.2.0] — 2026-12-11
 
 ### Añadido
