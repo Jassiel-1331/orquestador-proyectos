@@ -42,6 +42,8 @@ decisiones irreversibles fuera de lo pedido (p. ej. nunca desactivó proteccione
 | 7 dic | Alinear con la rúbrica sin desviarse | Plan de entregables; issues #1–#14, CI en GitHub Actions, PRs, convención humano/agente | Prioridad: rúbrica antes que funcionalidades nuevas; fecha objetivo 14 dic | — |
 | 7 dic | "Haz el flujo completo que falta" | Fusiones con CI verde; commits del agente identificables (#9); servidor MCP (#8); specs, CHANGELOG, diagrama final, CLAUDE.md y skills | Autorizó al agente a fusionar los PRs con CI verde | — |
 | 8 dic | Cerrar la entrega ajustada a lo que pide la guía, sin extras | Autoría en el README, capturas de evidencia, CHANGELOG 1.0.0; quitó una maqueta de referencia que no era parte de la entrega | Su nombre en el README y en la portada; el trabajo del agente sigue marcado como del agente | Puerto del modo demo en el guion (5173 → 9245) |
+| 11 dic | "Los subagentes solo salen como un recuadro… no ves qué hacen ni qué le devuelven al padre" | Subagentes como nodos en el lienzo con sus acciones en vivo y lo que devuelven (v1.1.0, #27) | Cómo debía verse la interacción entre agente y subagentes | Enlaces y etiquetas que cruzaban las tarjetas de los subagentes |
+| 11 dic | "Que el sistema pueda buscar y utilizar skills si el diseño del usuario lo permite o lo requiere" | Descubrimiento de skills (repositorio, personales y catálogo de plugins), elección por el planificador, carga temporal con `--plugin-dir`, ajuste por proyecto e interfaz (RN-08) | Que el equipo use skills cuando la tarea lo pida | Un reemplazo de texto rompió una línea del modo demo; se detectó con `svelte-check` |
 
 ## Incidentes y cómo se resolvieron
 

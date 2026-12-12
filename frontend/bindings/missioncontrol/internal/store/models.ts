@@ -81,6 +81,11 @@ export class Project {
      * cómo levantar el proyecto ("" = detectarlo)
      */
     "runCommand": string;
+
+    /**
+     * qué skills usa el equipo: catalogo | instaladas | no
+     */
+    "skills": string;
     "createdAt": string;
 
     /** Creates a new Project instance. */
@@ -114,6 +119,9 @@ export class Project {
         }
         if (!("runCommand" in $$source)) {
             this["runCommand"] = "";
+        }
+        if (!("skills" in $$source)) {
+            this["skills"] = "";
         }
         if (!("createdAt" in $$source)) {
             this["createdAt"] = "";
@@ -157,6 +165,11 @@ export class ProjectSummary {
      * cómo levantar el proyecto ("" = detectarlo)
      */
     "runCommand": string;
+
+    /**
+     * qué skills usa el equipo: catalogo | instaladas | no
+     */
+    "skills": string;
     "createdAt": string;
     "counts": { [_ in string]?: number };
     "lastEvent": Event | null;
@@ -193,6 +206,9 @@ export class ProjectSummary {
         if (!("runCommand" in $$source)) {
             this["runCommand"] = "";
         }
+        if (!("skills" in $$source)) {
+            this["skills"] = "";
+        }
         if (!("createdAt" in $$source)) {
             this["createdAt"] = "";
         }
@@ -210,14 +226,14 @@ export class ProjectSummary {
      * Creates a new ProjectSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): ProjectSummary {
-        const $$createField11_0 = $$createType0;
-        const $$createField12_0 = $$createType2;
+        const $$createField12_0 = $$createType0;
+        const $$createField13_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("counts" in $$parsedSource) {
-            $$parsedSource["counts"] = $$createField11_0($$parsedSource["counts"]);
+            $$parsedSource["counts"] = $$createField12_0($$parsedSource["counts"]);
         }
         if ("lastEvent" in $$parsedSource) {
-            $$parsedSource["lastEvent"] = $$createField12_0($$parsedSource["lastEvent"]);
+            $$parsedSource["lastEvent"] = $$createField13_0($$parsedSource["lastEvent"]);
         }
         return new ProjectSummary($$parsedSource as Partial<ProjectSummary>);
     }

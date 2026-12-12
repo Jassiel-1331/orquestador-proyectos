@@ -15,6 +15,10 @@ Planificador → Programador → Pruebas → Revisor → Tú
 - **Revisor** (opcional): lee el diff frente a la tarea y aprueba o pide cambios concretos.
 - **Tú**: revisas al final y decides: aprobar y fusionar, devolver con comentarios o descartar.
 
+Si la tarea o tu diseño lo piden, el planificador elige **skills** de Claude Code (del
+repositorio, personales o del catálogo de plugins) y el programador las sigue; las del catálogo
+se cargan solo para ese intento, sin instalarlas. Se ajusta por proyecto (RN-08).
+
 ![Arquitectura final](docs/entrega-final/arquitectura_final.png)
 
 ## Documentación
@@ -74,6 +78,7 @@ service.go              fachada expuesta a la interfaz (MissionService)
 internal/store          SQLite: proyectos, tareas, ejecuciones, pasos del equipo, eventos (append-only)
 internal/runner         el equipo: worktree → plan → programación → pruebas → revisión → tú
 internal/claude         adaptador de Claude Code: argumentos y parseo del stream
+internal/skills         busca skills (repositorio, personales, catálogo) y prepara el plugin temporal
 internal/gitx           operaciones git (worktree, diff, merge)
 internal/projectx       detección del tipo de proyecto y preparación del repositorio (git init, commit inicial)
 internal/preview        levantar el proyecto o un worktree: proceso, salida y URL

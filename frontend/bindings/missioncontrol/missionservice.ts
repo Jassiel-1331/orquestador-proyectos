@@ -22,6 +22,9 @@ import * as projectx$0 from "./internal/projectx/models.js";
 import * as runner$0 from "./internal/runner/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as skills$0 from "./internal/skills/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as store$0 from "./internal/store/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -159,17 +162,27 @@ export function ListRuns(taskID: string): $CancellablePromise<store$0.Run[]> {
 }
 
 /**
+ * ListSkills devuelve las skills que el equipo puede usar en el proyecto: las
+ * instaladas (del repositorio y de la persona) y las del catálogo de plugins.
+ */
+export function ListSkills(projectID: string): $CancellablePromise<skills$0.Inventory> {
+    return $Call.ByID(2898246025, projectID).then(($result: any) => {
+        return $$createType13($result);
+    });
+}
+
+/**
  * ListSteps devuelve los pasos del equipo (planificar, programar, probar, revisar, decidir).
  */
 export function ListSteps(runID: string): $CancellablePromise<store$0.Step[]> {
     return $Call.ByID(150794182, runID).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType15($result);
     });
 }
 
 export function ListTasks(projectID: string): $CancellablePromise<store$0.Task[]> {
     return $Call.ByID(1512298931, projectID).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
@@ -227,7 +240,7 @@ export function StartTask(taskID: string): $CancellablePromise<store$0.Run> {
 
 export function Status(): $CancellablePromise<$models.SystemStatus> {
     return $Call.ByID(2111801725).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType17($result);
     });
 }
 
@@ -264,7 +277,8 @@ const $$createType9 = store$0.ProjectSummary.createFrom;
 const $$createType10 = $Create.Array($$createType9);
 const $$createType11 = store$0.Run.createFrom;
 const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = store$0.Step.createFrom;
-const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = $Create.Array($$createType2);
-const $$createType16 = $models.SystemStatus.createFrom;
+const $$createType13 = skills$0.Inventory.createFrom;
+const $$createType14 = store$0.Step.createFrom;
+const $$createType15 = $Create.Array($$createType14);
+const $$createType16 = $Create.Array($$createType2);
+const $$createType17 = $models.SystemStatus.createFrom;

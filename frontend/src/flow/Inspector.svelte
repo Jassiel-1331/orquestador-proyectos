@@ -9,7 +9,7 @@
   import Glyph from "../lib/Glyph.svelte";
   import Icon from "../lib/Icon.svelte";
   import RunPanel from "../lib/RunPanel.svelte";
-  import { ROLES, roleName, runLabel, stepLabel, stepPhase, toolFriendly, type RoleId } from "../lib/roles";
+  import { ROLES, roleName, runLabel, skillName, stepLabel, stepPhase, toolFriendly, type RoleId } from "../lib/roles";
 
   let {
     run,
@@ -114,7 +114,7 @@
     switch (e.type) {
       case "tool.started":
       case "agent.delegated":
-        return toolFriendly(String(p.tool ?? ""));
+        return toolFriendly(String(p.tool ?? ""), p.input);
       case "tool.finished":
         return p.isError ? "Algo no salió bien; lo intenta de otra forma" : "Hecho";
       case "agent.started":
@@ -132,6 +132,7 @@
     if (t === "agent.message") return "msg";
     if (t.startsWith("handoff.returned") || t.endsWith("failed")) return "bad";
     if (t.startsWith("handoff")) return "hand";
+    if (t === "skills.selected" || t === "skills.loaded") return "skill";
     return "sys";
   }
   const visibleEvents = $derived(stepEvents.filter((e) => e.type !== "tool.finished" || payload(e).isError));
@@ -206,6 +207,14 @@
               {#if d.plan.archivos?.length && !friendly}
                 <span class="eyebrow">Archivos previstos</span>
                 <div class="files">{#each d.plan.archivos as f}<span class="file mono">{f}</span>{/each}</div>
+              {/if}
+              {#if d.plan.skills?.length}
+                <span class="eyebrow">{friendly ? "Guías que seguirá el programador" : "Skills para el programador"}</span>
+                <ul class="skills">
+                  {#each d.plan.skills as k}
+                    <li><span class="skname mono">{skillName(k.nombre)}</span>{#if k.fuente === "catalogo" && !friendly}<span class="src">catálogo</span>{/if}<span class="why">{k.motivo}</span></li>
+                  {/each}
+                </ul>
               {/if}
               {#if d.plan.riesgos?.length}
                 <span class="eyebrow">Riesgos</span>
@@ -390,6 +399,11 @@
   .steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 12.5px; color: var(--text-2); }
   .steps li { animation: mc-enter .4s var(--ease-out) both; }
   .risks { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--warn); }
+  .skills { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .skills li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12.5px; }
+  .skname { font-size: 11.5px; background: var(--surface-3); border-radius: 5px; padding: 1px 7px; color: var(--text); }
+  .src { font-size: 10.5px; color: var(--text-3); }
+  .why { color: var(--text-2); flex-basis: 100%; }
   .files { display: flex; flex-wrap: wrap; gap: 4px; }
   .file { font-size: 11px; background: var(--surface-3); border-radius: 5px; padding: 1px 7px; color: var(--text-2); }
 
@@ -416,6 +430,8 @@
   .ev.msg .tick { background: var(--text); }
   .ev.hand .tick { background: var(--primary); border-radius: 2px; }
   .ev.hand p { font-weight: 600; color: var(--text); }
+  .ev.skill .tick { background: var(--ph-analyzing); border-radius: 2px; }
+  .ev.skill p { color: var(--text); }
   .ev.bad .tick { background: var(--ph-returned); }
   .ev.bad p { color: var(--bad); font-weight: 600; }
 

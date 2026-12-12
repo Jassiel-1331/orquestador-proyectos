@@ -43,6 +43,7 @@
   const chips = $derived.by<Chip[]>(() => {
     const out: Chip[] = [];
     if (step.role === "plan" && d.plan) out.push({ text: `${d.plan.pasos.length} pasos` });
+    if (step.role === "plan" && d.plan?.skills?.length) out.push({ text: d.plan.skills.length === 1 ? "1 skill" : `${d.plan.skills.length} skills` });
     if (step.role === "implement") {
       const files = d.files?.length ? d.files : (act?.files ?? []);
       if (files.length) {

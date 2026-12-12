@@ -113,7 +113,7 @@ export function buildActivity(events: MCEvent[]): Map<string, StepActivity> {
           sub.tools++;
           sub.last = e.summary;
           sub.at = e.at;
-          pushSub(sub, { id: tid, text: e.summary, friendly: toolFriendly(tool), tool, done: false });
+          pushSub(sub, { id: tid, text: e.summary, friendly: toolFriendly(tool, p.input), tool, done: false });
           break;
         }
         if (e.type === "agent.delegated") {
@@ -122,7 +122,7 @@ export function buildActivity(events: MCEvent[]): Map<string, StepActivity> {
           a.subs.push({ id: tid, title: info.title, kind: info.kind, status: "running", tools: 0, last: "", at: e.at, feed: [], result: "" });
         }
         a.lastText = e.summary;
-        a.lastFriendly = e.type === "agent.delegated" ? "Pide ayuda a un subagente" : toolFriendly(tool);
+        a.lastFriendly = e.type === "agent.delegated" ? "Pide ayuda a un subagente" : toolFriendly(tool, p.input);
         a.lastTool = tool;
         a.lastAt = e.at;
         push(a, { id: tid, text: e.summary, friendly: a.lastFriendly, tool, at: e.at, done: false, error: false });

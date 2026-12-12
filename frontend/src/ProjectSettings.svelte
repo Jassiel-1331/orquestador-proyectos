@@ -1,6 +1,6 @@
 <!-- Ajustes del proyecto y composición del equipo. -->
 <script lang="ts">
-  import { api, errMsg, type Project } from "./lib/api";
+  import { api, errMsg, type Inventory, type Project } from "./lib/api";
   import Glyph from "./lib/Glyph.svelte";
   import Modal from "./lib/Modal.svelte";
 
@@ -45,6 +45,15 @@
       detecting = false;
     }
   }
+
+  // Skills que el equipo puede usar en este proyecto.
+  let inv = $state<Inventory | null>(null);
+  let showSkills = $state(false);
+  $effect(() => {
+    api.ListSkills(project.id).then((i) => (inv = i)).catch(() => (inv = null));
+  });
+  const installed = $derived(inv?.installed ?? []);
+  const catalog = $derived(inv?.catalog ?? []);
 
   async function remove() {
     try {
@@ -103,6 +112,37 @@
       </div>
     </fieldset>
 
+    <fieldset>
+      <legend class="eyebrow">Skills</legend>
+      <span class="hint">Guías especializadas de Claude Code (diseño de interfaces, documentos, pruebas, convenciones…). El planificador elige las que la tarea o tu diseño requieren y el programador las sigue.</span>
+      <label class="field">Qué puede usar el equipo
+        <select bind:value={p.skills}>
+          <option value="catalogo">Instaladas y del catálogo, según la tarea (recomendado)</option>
+          <option value="instaladas">Solo las instaladas</option>
+          <option value="no">Ninguna</option>
+        </select>
+      </label>
+      <span class="hint">
+          {#if inv}
+            {installed.length} instaladas · {catalog.length} en el catálogo de plugins{p.skills === "catalogo" ? " (se cargan solo para la tarea que las necesita, sin instalarlas)" : ""}.
+            <button type="button" class="link" onclick={() => (showSkills = !showSkills)}>{showSkills ? "Ocultar" : "Ver cuáles"}</button>
+          {:else}Buscando skills…{/if}
+      </span>
+      {#if showSkills && inv}
+        <div class="skill-list">
+          {#each [...installed, ...(p.skills === "catalogo" ? catalog : [])] as s (s.source + s.id)}
+            <div class="sk" title={s.description}>
+              <span class="mono">{s.name}</span>
+              <span class="src">{s.source === "catalogo" ? s.origin : s.source}</span>
+              <span class="desc">{s.description}</span>
+            </div>
+          {:else}
+            <span class="hint">No encontré skills. Puedes añadirlas en .claude/skills del repositorio.</span>
+          {/each}
+        </div>
+      {/if}
+    </fieldset>
+
     {#if error}<p class="error-box">{error}</p>{/if}
 
     <div class="row">
@@ -127,4 +167,10 @@
   .toggle { display: flex; align-items: center; gap: 12px; cursor: pointer; }
   .toggle .grow { display: grid; }
   .toggle input { width: 18px; height: 18px; accent-color: var(--primary); }
+  .link { background: none; border: 0; padding: 0; color: var(--primary); cursor: pointer; font: inherit; }
+  .skill-list { max-height: 210px; overflow: auto; display: grid; gap: 2px; margin: 0 -6px; }
+  .sk { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 12px; }
+  .sk:hover { background: var(--surface-2); }
+  .sk .src { color: var(--text-3); font-size: 11px; justify-self: end; }
+  .sk .desc { grid-column: 1 / -1; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

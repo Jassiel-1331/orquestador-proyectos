@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"missioncontrol/internal/skills"
 	"missioncontrol/internal/store"
 )
 
@@ -48,15 +49,64 @@ func draftPrompt(doc, hint string) string {
 	return b.String()
 }
 
-func planPrompt(t store.Task) string {
-	return "Eres el planificador de un equipo de desarrollo. Explora el repositorio en modo solo lectura " +
+func planPrompt(t store.Task, useSkills bool, catalog []skills.Skill) string {
+	var b strings.Builder
+	b.WriteString("Eres el planificador de un equipo de desarrollo. Explora el repositorio en modo solo lectura " +
 		"(no modifiques archivos) y prepara un plan breve y concreto para que el programador resuelva la tarea. " +
 		"Sé económico: lee solo lo necesario. Si la tarea toca áreas independientes de un repositorio grande, " +
 		"puedes lanzar subagentes (herramienta Task, tipo Explore) en paralelo, uno por área, con una descripción corta; " +
-		"en repositorios pequeños explóralo tú directamente.\n\n" + taskBlock(t)
+		"en repositorios pequeños explóralo tú directamente.\n\n")
+	b.WriteString(taskBlock(t))
+	if useSkills {
+		b.WriteString(skillsPlanBlock(catalog))
+	}
+	return b.String()
 }
 
-func implementPrompt(t store.Task, p *Plan) string {
+// skillsPlanBlock explica al planificador cómo elegir skills: las instaladas ya las ve
+// en su herramienta Skill; las del catálogo se listan aquí porque solo existen para el
+// programador si Mission Control las carga.
+func skillsPlanBlock(catalog []skills.Skill) string {
+	var b strings.Builder
+	b.WriteString("\n## Skills\n")
+	b.WriteString("Las skills son guías especializadas (diseño de interfaces, documentos, pruebas, convenciones del equipo…). " +
+		"Las instaladas las ves en tu herramienta Skill. Elige en 'skills' las que el programador debe seguir solo si la tarea, " +
+		"sus criterios o el documento de referencia lo piden o claramente se benefician (por ejemplo, un diseño de interfaz " +
+		"o un tipo de archivo concreto). Máximo 3, con el nombre exacto y para qué sirve aquí. Si ninguna aporta, deja la lista vacía.\n")
+	if len(catalog) > 0 {
+		b.WriteString("\nAdemás, Mission Control puede cargar para el programador estas skills del catálogo (no instaladas). " +
+			"Para elegir una, usa su nombre tal cual aparece aquí:\n")
+		for _, s := range catalog {
+			b.WriteString("- " + s.ID + " — " + clip(s.Description, 180) + "\n")
+		}
+	}
+	return b.String()
+}
+
+// skillsWorkBlock indica al programador qué skills seguir. invoke son los nombres con
+// que las pide a la herramienta Skill; sin elegidas, solo le recuerda que existen.
+func skillsWorkBlock(chosen []PlanSkill, invoke map[string]string) string {
+	if len(chosen) == 0 {
+		return "\n## Skills\nSi alguna de tus skills (herramienta Skill) encaja claramente con la tarea —por ejemplo, " +
+			"un diseño de interfaz o un tipo de archivo que se pide—, úsala antes de programar.\n"
+	}
+	var b strings.Builder
+	b.WriteString("\n## Skills que debes seguir\nAntes de programar, carga cada una con la herramienta Skill y sigue sus indicaciones:\n")
+	for _, s := range chosen {
+		name := s.Nombre
+		if v, ok := invoke[name]; ok {
+			name = v
+		}
+		b.WriteString("- " + name)
+		if s.Motivo != "" {
+			b.WriteString(" — " + s.Motivo)
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func implementPrompt(t store.Task, p *Plan, skillsBlock string) string {
 	var b strings.Builder
 	b.WriteString("Eres el programador de un equipo de desarrollo y trabajas en un git worktree aislado de este repositorio.\n")
 	b.WriteString("Reglas: trabaja solo dentro de esta carpeta; no hagas commits ni cambies de rama. ")
@@ -75,6 +125,7 @@ func implementPrompt(t store.Task, p *Plan) string {
 			}
 		}
 	}
+	b.WriteString(skillsBlock)
 	return b.String()
 }
 
@@ -91,12 +142,22 @@ func fixPrompt(from, reason string) string {
 		"sin hacer commits, y vuelve a resumir los cambios:\n\n" + reason
 }
 
-func reviewPrompt(t store.Task, feedback, diff string) string {
+func reviewPrompt(t store.Task, feedback, diff string, chosen []PlanSkill, invoke map[string]string) string {
 	const max = 60000
 	extra := ""
 	if s := strings.TrimSpace(feedback); s != "" {
 		extra = "\n## Indicaciones posteriores de la persona responsable\n" +
 			"Forman parte de la tarea y tienen prioridad sobre el texto original:\n" + s + "\n"
+	}
+	if len(chosen) > 0 {
+		extra += "\n## Skills que el programador debía seguir\nPuedes cargarlas con la herramienta Skill para comprobar que el cambio las respeta:\n"
+		for _, s := range chosen {
+			name := s.Nombre
+			if v, ok := invoke[name]; ok {
+				name = v
+			}
+			extra += "- " + name + "\n"
+		}
 	}
 	if len(diff) > max {
 		diff = diff[:max] + "\n… (diff recortado)"

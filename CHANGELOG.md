@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 semántico. Los enlaces apuntan a issues y PRs de
 [Jassiel-1331/orquestador-proyectos](https://github.com/Jassiel-1331/orquestador-proyectos).
 
+## [1.2.0] — 2026-12-11
+
+### Añadido
+- **Skills según la tarea**: Mission Control encuentra las skills del repositorio, las
+  personales y las del catálogo de plugins. El planificador elige como mucho 3 cuando la tarea,
+  sus criterios o el documento de referencia las piden, con el motivo; el programador las sigue
+  y el revisor sabe cuáles debía seguir. Las del catálogo se cargan solo para ese intento con un
+  plugin temporal, sin instalar nada. Ajuste por proyecto (catálogo, solo instaladas o ninguna),
+  lista de skills en Ajustes, skills en el plan y «Sigue la guía…» en la actividad (RN-08).
+
 ## [1.1.0] — 2026-12-11
 
 ### Cambiado

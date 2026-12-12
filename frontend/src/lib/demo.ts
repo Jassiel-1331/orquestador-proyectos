@@ -49,6 +49,7 @@ type Op =
   | { open: string; title: string; reason?: string; from?: string }
   | { tool: string; summary: string; input?: any; inner?: string[]; returns?: string }
   | { say: string }
+  | { ev: string; summary: string; payload?: any }
   | { close: string; summary: string; detail?: any; cost?: number; turns?: number }
   | { handoff: string; back?: boolean }
   | { finish: true };
@@ -74,16 +75,22 @@ function firstPass(withPlan: boolean): Op[] {
       { wait: 800 }, { tool: "Grep", summary: "Grep · prefers-color-scheme" },
       { wait: 900 }, { tool: "Read", summary: "Read · src/app.css" },
       { wait: 700 }, { tool: "StructuredOutput", summary: "StructuredOutput" },
+      { wait: 300 }, { ev: "skills.selected", summary: "Skills para el programador: frontend-design:frontend-design" },
       { wait: 600 },
       { close: "ok", summary: "Plan listo", cost: 0.012, turns: 6, detail: { plan: {
         resumen: "Añadir un interruptor de tema en Ajustes que persista la preferencia y respete el tema del sistema.",
         pasos: ["Crear src/lib/theme.ts con lectura/escritura en localStorage", "Componente ThemeToggle accesible (role=switch)", "Insertarlo en la página de ajustes", "Variables CSS para ambos temas"],
-        archivos: FILES, riesgos: ["Parpadeo del tema al cargar si se aplica tarde"] } } },
+        archivos: FILES, riesgos: ["Parpadeo del tema al cargar si se aplica tarde"],
+        skills: [{ nombre: "frontend-design:frontend-design", motivo: "La tarea es de interfaz: seguir sus pautas de diseño para el interruptor y los dos temas.", fuente: "catalogo" }] } } },
       { handoff: "Planificador → programador" },
     );
   } else ops.push({ handoff: "Tarea → programador" });
   ops.push(
     { open: "implement", title: "Programación" },
+    ...(withPlan
+      ? [{ ev: "skills.loaded", summary: "Sigue las skills: mc-catalogo:frontend-design" } as Op, { wait: 600 } as Op,
+         { tool: "Skill", summary: "Skill · mc-catalogo:frontend-design", input: { skill: "mc-catalogo:frontend-design" } } as Op]
+      : []),
     { wait: 800 }, { say: "Voy a crear el módulo de tema y luego el componente." },
     { wait: 900 }, { tool: "Read", summary: "Read · src/app.css" },
     { wait: 1000 }, { tool: "Write", summary: "Write · src/lib/theme.ts", input: { file_path: "C:\\repo\\src\\lib\\theme.ts" } },
@@ -207,6 +214,8 @@ async function play(run: Run, ops: Op[], instant: boolean) {
         if (instant) emit(run, cur.id, "tool.finished", "Herramienta completada", { toolUseId: tid, isError: false });
         else setTimeout(() => emit(run, cur!.id, "tool.finished", "Herramienta completada", { toolUseId: tid, isError: false }), 450);
       }
+    } else if ("ev" in op && cur) {
+      emit(run, cur.id, op.ev, op.summary, op.payload ?? {});
     } else if ("say" in op && cur) {
       emit(run, cur.id, "agent.message", op.say, { text: op.say });
     } else if ("close" in op && cur) {
@@ -237,7 +246,7 @@ async function play(run: Run, ops: Op[], instant: boolean) {
 // ---------- datos iniciales ----------
 function mkProject(name: string, opts: Partial<Project>): Project {
   const p = { id: id(), name, repoPath: `C:\\proyectos\\${name}`, baseBranch: "main", testCommand: "npm test", usePlanner: true, useReviewer: true,
-    maxFixes: 2, model: "", runCommand: "", createdAt: now(), ...opts } as Project;
+    maxFixes: 2, model: "", runCommand: "", skills: "catalogo", createdAt: now(), ...opts } as Project;
   projects.push(p);
   return p;
 }
@@ -488,6 +497,17 @@ export const service = {
     return later(undefined);
   },
   OpenURL: (url: string) => (window.open(url, "_blank"), later(undefined)),
+  ListSkills: () => later({
+    installed: [
+      { id: "convenciones", name: "convenciones", description: "Reglas de estilo y nombres del equipo para este repositorio.", source: "proyecto", origin: "" },
+      { id: "pdf", name: "pdf", description: "Leer, combinar y crear archivos PDF.", source: "personal", origin: "" },
+    ],
+    catalog: [
+      { id: "frontend-design:frontend-design", name: "frontend-design", description: "Create distinctive, production-grade frontend interfaces with high design quality.", source: "catalogo", origin: "frontend-design · claude-plugins-official" },
+      { id: "playground:playground", name: "playground", description: "Creates interactive HTML playgrounds to explore a design visually.", source: "catalogo", origin: "playground · claude-plugins-official" },
+      { id: "security-guidance:security-review", name: "security-review", description: "Security review guidance for code changes.", source: "catalogo", origin: "security-guidance · claude-plugins-official" },
+    ],
+  }),
   DetectCommands: () => later({ stack: "React · Vite", dir: "cineapp", testCommand: "", runCommand: "cd cineapp && npm run dev", installCommand: "", packageManager: "npm", static: false, empty: false }),
   PickParentFolder: () => later("C:\\proyectos"),
   DefaultProjectsDir: () => later("C:\\proyectos"),

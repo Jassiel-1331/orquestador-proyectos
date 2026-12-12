@@ -15,6 +15,7 @@ import (
 	"missioncontrol/internal/procx"
 	"missioncontrol/internal/projectx"
 	"missioncontrol/internal/runner"
+	"missioncontrol/internal/skills"
 	"missioncontrol/internal/store"
 )
 
@@ -219,6 +220,16 @@ func (s *MissionService) DetectCommands(projectID string) (projectx.Detection, e
 	return projectx.Detect(p.RepoPath), nil
 }
 
+// ListSkills devuelve las skills que el equipo puede usar en el proyecto: las
+// instaladas (del repositorio y de la persona) y las del catálogo de plugins.
+func (s *MissionService) ListSkills(projectID string) (skills.Inventory, error) {
+	p, err := s.st.GetProject(projectID)
+	if err != nil {
+		return skills.Inventory{}, err
+	}
+	return skills.Discover(p.RepoPath, skills.Home()), nil
+}
+
 // UpdateProject guarda nombre, rama, pruebas y la configuración del equipo.
 // La ruta del repositorio no cambia después de registrarlo.
 func (s *MissionService) UpdateProject(p store.Project) error {
@@ -235,6 +246,11 @@ func (s *MissionService) UpdateProject(p store.Project) error {
 	p.TestCommand = strings.TrimSpace(p.TestCommand)
 	p.RunCommand = strings.TrimSpace(p.RunCommand)
 	p.Model = strings.TrimSpace(p.Model)
+	switch p.Skills {
+	case skills.ModeCatalog, skills.ModeInstalled, skills.ModeOff:
+	default:
+		p.Skills = cur.Skills
+	}
 	if p.MaxFixes < 0 {
 		p.MaxFixes = 0
 	}
