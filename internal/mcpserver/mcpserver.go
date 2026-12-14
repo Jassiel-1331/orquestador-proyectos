@@ -1,4 +1,4 @@
-// Package mcpserver expone Mission Control como servidor MCP (Model Context Protocol),
+// Package mcpserver expone RepoHive como servidor MCP (Model Context Protocol),
 // para que Claude Code, Claude Desktop u otro cliente MCP pueda consultar proyectos y
 // delegarle tareas al equipo de agentes.
 //
@@ -21,7 +21,7 @@ import (
 	"missioncontrol/internal/store"
 )
 
-// Backend es lo que el servidor necesita de Mission Control (lo cumple MissionService).
+// Backend es lo que el servidor necesita de RepoHive (lo cumple MissionService).
 type Backend interface {
 	ListProjects() ([]store.ProjectSummary, error)
 	ListTasks(projectID string) ([]store.Task, error)
@@ -34,7 +34,7 @@ type Backend interface {
 // Versiones del protocolo que el servidor entiende (la primera es la preferida).
 var protocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 
-const serverName = "mission-control"
+const serverName = "repohive"
 
 // Version se informa a los clientes en initialize.
 var Version = "1.0.0"
@@ -129,8 +129,8 @@ func (s *Server) dispatch(req request) (any, *rpcError) {
 		return map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      map[string]any{"name": serverName, "title": "Mission Control", "version": Version},
-			"instructions": "Mission Control orquesta un equipo de agentes (planificador, programador, pruebas, revisor) " +
+			"serverInfo":      map[string]any{"name": serverName, "title": "RepoHive", "version": Version},
+			"instructions": "RepoHive orquesta un equipo de agentes (planificador, programador, pruebas, revisor) " +
 				"sobre worktrees de git. Usa list_projects para ver los proyectos, create_task para delegar trabajo y " +
 				"task_status para seguirlo. La aprobación y la fusión las hace siempre una persona en la app.",
 		}, nil
@@ -196,7 +196,7 @@ var readOnly = map[string]any{"readOnlyHint": true, "openWorldHint": false}
 var tools = []tool{
 	{
 		Name: "list_projects", Title: "Listar proyectos",
-		Description: "Lista los proyectos registrados en Mission Control con su repositorio, rama base y cuántas tareas tiene en cada estado.",
+		Description: "Lista los proyectos registrados en RepoHive con su repositorio, rama base y cuántas tareas tiene en cada estado.",
 		InputSchema: obj(nil, map[string]any{}), Annotations: readOnly,
 	},
 	{
@@ -363,7 +363,7 @@ func (s *Server) status(taskID string) (map[string]any, error) {
 	case store.RunReview:
 		out["state"] = "esperando la decisión de una persona"
 		out["needsHuman"] = true
-		out["next"] = "Una persona debe revisar, probar y aprobar o devolver la entrega en la app de Mission Control."
+		out["next"] = "Una persona debe revisar, probar y aprobar o devolver la entrega en la app de RepoHive."
 	case store.RunApproved:
 		out["state"] = "aprobada y fusionada"
 	default:

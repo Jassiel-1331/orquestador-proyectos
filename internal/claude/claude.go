@@ -1,7 +1,7 @@
 // Package claude es el adaptador para Claude Code CLI.
 //
 // Lanza `claude -p` en modo headless con salida stream-json y traduce cada
-// línea a eventos propios de Mission Control. La autenticación queda dentro
+// línea a eventos propios de RepoHive. La autenticación queda dentro
 // del CLI oficial: aquí nunca se leen ni se guardan credenciales.
 package claude
 

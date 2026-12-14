@@ -1,6 +1,6 @@
 # API
 
-Mission Control no tiene API web pública. Expone tres superficies:
+RepoHive no tiene API web pública. Expone tres superficies:
 
 1. **Servicio de la app** (`MissionService`): métodos Go que Wails enlaza a la interfaz
    (bindings TypeScript generados en `frontend/bindings`).

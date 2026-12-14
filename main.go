@@ -48,7 +48,7 @@ func main() {
 	}
 
 	app := application.New(application.Options{
-		Name:        "Mission Control",
+		Name:        "RepoHive",
 		Description: "Orquestador local de proyectos con agentes de IA",
 		Services: []application.Service{
 			application.NewService(svc),
@@ -68,7 +68,7 @@ func main() {
 	})
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "Mission Control",
+		Title:            "RepoHive",
 		Width:            1280,
 		Height:           820,
 		MinWidth:         900,

@@ -13,7 +13,7 @@ import (
 )
 
 // DefaultGitignore evita que el commit inicial incluya dependencias, compilados o secretos.
-const DefaultGitignore = `# Creado por Mission Control
+const DefaultGitignore = `# Creado por RepoHive
 node_modules/
 dist/
 build/
@@ -63,7 +63,7 @@ func Inspect(ctx context.Context, dir string) (RepoState, error) {
 	return st, nil
 }
 
-// Prepare deja dir listo para Mission Control: repositorio git con rama activa y un
+// Prepare deja dir listo para RepoHive: repositorio git con rama activa y un
 // commit inicial. Si ya lo está, no toca nada. Devuelve la rama base resultante.
 // Antes del commit inicial crea un .gitignore básico si no existe, para no confirmar
 // node_modules, compilados ni archivos .env.
@@ -89,7 +89,7 @@ func Prepare(ctx context.Context, dir string) (RepoState, error) {
 			return st, err
 		}
 	}
-	if err := gitx.CommitEverything(ctx, st.Root, "Inicio del proyecto (Mission Control)"); err != nil {
+	if err := gitx.CommitEverything(ctx, st.Root, "Inicio del proyecto (RepoHive)"); err != nil {
 		return st, err
 	}
 	return Inspect(ctx, st.Root)

@@ -165,6 +165,6 @@ func unreachable(msg []byte, cause error) []byte {
 	}
 	return marshal(response{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{
 		Code:    -32000,
-		Message: "Mission Control no está abierto (abre la app y vuelve a intentarlo): " + cause.Error(),
+		Message: "RepoHive no está abierto (abre la app y vuelve a intentarlo): " + cause.Error(),
 	}})
 }

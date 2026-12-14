@@ -153,7 +153,7 @@ func (m *Manager) serveStatic(p *proc) (Status, error) {
 	url := fmt.Sprintf("http://localhost:%d/", ln.Addr().(*net.TCPAddr).Port)
 	m.mu.Lock()
 	p.srv = srv
-	p.st.State, p.st.URL, p.st.Command = "running", url, "servidor estático de Mission Control"
+	p.st.State, p.st.URL, p.st.Command = "running", url, "servidor estático de RepoHive"
 	p.st.Lines = append(p.st.Lines, "Sirviendo "+p.st.Dir, "Disponible en "+url)
 	s := p.snapshot()
 	m.mu.Unlock()

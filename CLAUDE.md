@@ -4,7 +4,7 @@ Contexto para agentes (Claude Code) que trabajen en este repositorio.
 
 ## Qué es
 
-Mission Control: app de escritorio (Wails v3 + Svelte 5 + Go) que orquesta un equipo de
+RepoHive: app de escritorio (Wails v3 + Svelte 5 + Go) que orquesta un equipo de
 agentes de Claude Code (planificador → programador → pruebas → revisor → persona) sobre
 worktrees de git. Specs en [`specs/`](specs/README.md); reglas de negocio con IDs `RN-xx` en
 [`specs/business-rules.md`](specs/business-rules.md).

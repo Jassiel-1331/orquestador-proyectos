@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 semántico. Los enlaces apuntan a issues y PRs de
 [Jassiel-1331/orquestador-proyectos](https://github.com/Jassiel-1331/orquestador-proyectos).
 
+## [1.3.0] — 2026-12-14
+
+### Cambiado
+- **El proyecto se llama RepoHive** (antes Mission Control): ventana, interfaz, servidor MCP,
+  autor de los commits del agente («RepoHive · agente programador») y documentación. Se
+  mantienen la carpeta de datos (`%APPDATA%\MissionControl`), el ejecutable y el módulo Go para no
+  perder proyectos ni configuraciones; las fusiones aprobadas con el nombre anterior se siguen
+  encontrando.
+
 ## [1.2.1] — 2026-12-11
 
 ### Corregido

@@ -27,7 +27,7 @@ pruebas y PRs.
   (`.claude/skills`), las personales (`~/.claude/skills`) y, si el proyecto lo permite, las
   del catálogo de plugins descargado (`~/.claude/plugins/marketplaces`). El planificador elige
   como mucho 3, solo si la tarea, sus criterios o el documento de referencia las piden, y dice
-  para qué. Mission Control descarta los nombres que no existen. Las del catálogo se copian a
+  para qué. RepoHive descarta los nombres que no existen. Las del catálogo se copian a
   un plugin temporal (`mc-catalogo`) que se carga con `--plugin-dir` solo en ese intento: no se
   instala nada, no se toca el repositorio y no se traen hooks ni servidores del plugin. El
   programador las carga con la herramienta Skill antes de programar y el revisor sabe cuáles
@@ -52,9 +52,9 @@ pruebas y PRs.
 - **RN-21 · Rama base válida.** La rama base debe ser una rama local con commits (nunca `HEAD`
   desacoplado). Al fusionar, el repositorio debe estar en esa rama y sin cambios sin confirmar.
 - **RN-22 · Autoría identificable.** El commit con el trabajo del equipo tiene como autor
-  `Mission Control · agente programador` y trailers `Agent`, `Agent-Roles`, `Task`, `Run`,
+  `RepoHive · agente programador` y trailers `Agent`, `Agent-Roles`, `Task`, `Run`,
   `Attempt`. La fusión (`--no-ff`) la firma la identidad de git de quien aprueba, con
-  `Approved-by`. El asunto de la fusión es `Mission Control: <título>`.
+  `Approved-by`. El asunto de la fusión es `RepoHive: <título>`.
 - **RN-23 · Conflictos.** Si la fusión choca, se aborta y la rama base queda intacta.
 - **RN-24 · Nada ajeno en el diff.** `node_modules/` instalado para una vista previa se excluye
   localmente (`.git/info/exclude`), nunca se confirma.

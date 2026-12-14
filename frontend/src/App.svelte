@@ -93,7 +93,7 @@
   <aside>
     <button class="brand" onclick={() => { projectId = null; taskId = null; }}>
       <Glyph kind="orb" phase={projects.some((p) => p.counts?.["ejecutando"]) ? "executing" : "queued"} size={26} badge={false} />
-      <span>Mission Control</span>
+      <span>RepoHive</span>
       {#if demo}<span class="demo">demo</span>{/if}
     </button>
 

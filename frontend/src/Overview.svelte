@@ -25,7 +25,7 @@
 <div class="overview">
   <header>
     <div>
-      <span class="eyebrow">Mission Control</span>
+      <span class="eyebrow">RepoHive</span>
       <h1>{friendly ? "Tus proyectos" : "Vista general"}</h1>
     </div>
     <button class="btn primary" onclick={oncreate}><Icon name="plus" /> Nuevo proyecto</button>

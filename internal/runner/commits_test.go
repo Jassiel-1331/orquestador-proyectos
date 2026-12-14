@@ -16,7 +16,7 @@ func TestAgentCommitMessage(t *testing.T) {
 		"feat: Crear hola.txt\n\n",
 		"(intento 2)",
 		"Objetivo: Crea hola.txt\n",
-		"Agent: Mission Control · programador\n",
+		"Agent: RepoHive · programador\n",
 		"Agent-Roles: planificador, programador, pruebas, revisor\n",
 		"Task: t1\n", "Run: r1\n", "Attempt: 2\n",
 		"Co-Authored-By: Claude <noreply@anthropic.com>\n",

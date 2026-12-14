@@ -28,7 +28,7 @@ Formato: *Dado / Cuando / Entonces*. La columna **Verificación** indica la prue
 | # | Criterio | Verificación |
 |---|---|---|
 | 3.1 | La rama base debe ser una rama real; `HEAD` desacoplado se rechaza | `TestBranchDetection` |
-| 3.2 | Al aprobar, el commit del trabajo tiene autor "Mission Control · agente programador" y trailers `Agent`, `Task`, `Attempt`; la fusión la firma la persona | `TestMergeResult`, `TestAgentCommitMessage`, `TestMergeMessage` |
+| 3.2 | Al aprobar, el commit del trabajo tiene autor "RepoHive · agente programador" y trailers `Agent`, `Task`, `Attempt`; la fusión la firma la persona | `TestMergeResult`, `TestAgentCommitMessage`, `TestMergeMessage` |
 | 3.3 | Tras aprobar, el inspector muestra rama, commit y archivos cambiados (+/−), y el diff sigue disponible aunque el worktree ya no exista | `TestMergeResult` (`DiffRange base..merge^2`) · demo |
 | 3.4 | `node_modules/` instalado para una vista previa no aparece en el diff | `TestBranchDetection` (`ExcludeLocally`) |
 

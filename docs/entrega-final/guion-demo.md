@@ -1,6 +1,6 @@
 # Guion de la presentación (4 minutos)
 
-Presentación: [Mission Control — Presentación final](https://claude.ai/artifact/G5tVaFhvFdaCKxrYn9f3h4)
+Presentación: [RepoHive — Presentación final](https://claude.ai/artifact/G5tVaFhvFdaCKxrYn9f3h4)
 (5 láminas; notas del orador en cada una). Fecha: 14 de diciembre de 2026, 6:30 p. m.
 
 | Tiempo | Lámina | Mensaje |
@@ -51,7 +51,7 @@ Si se aprueba por error, crea otra en revisión desde Claude Code (con la app ab
    ```powershell
    git log --format="%h %an | %s" -4
    ```
-   en `C:\proyectos\pomodoro-demo`. Señalar el commit de **Mission Control · agente
+   en `C:\proyectos\pomodoro-demo`. Señalar el commit de **RepoHive · agente
    programador** y la fusión firmada por la persona. Opcional: `git log -1 --format=%B HEAD^2` para ver los trailers.
 5. **1:45 · MCP.** En Claude Code: *"Usa mission-control para listar mis proyectos y dime el
    estado de la última tarea"* (o `create_task` con `start: true` y ver cómo aparece en la app).
