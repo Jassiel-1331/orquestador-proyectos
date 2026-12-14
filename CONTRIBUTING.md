@@ -21,7 +21,7 @@ Los mensajes siguen [Conventional Commits](https://www.conventionalcommits.org/e
 |---|---|
 | **Humano** | Commit sin trailers de agente. |
 | **Agente** (Claude Code, trabajando a petición del humano) | Trailers `Agent: Claude Code` y `Co-Authored-By: Claude …`. GitHub muestra a Claude como coautor. |
-| **Agente de Mission Control** (en los repositorios que la app gestiona) | Autor `Mission Control · agente programador` con trailers `Agent`, `Agent-Roles`, `Task`, `Run`, `Attempt`; la fusión la firma la persona que aprobó, con `Approved-by`. Ver `internal/runner/commits.go`. |
+| **Agente de RepoHive** (en los repositorios que la app gestiona) | Autor `RepoHive · agente programador` con trailers `Agent`, `Agent-Roles`, `Task`, `Run`, `Attempt`; la fusión la firma la persona que aprobó, con `Approved-by`. Ver `internal/runner/commits.go`. |
 
 Los cuatro commits anteriores a esta convención (del 1 al 4 de diciembre) no llevan trailers,
 pero también los escribió el agente; ver el [AI Development Log](specs/ai-log.md).

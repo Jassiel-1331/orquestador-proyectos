@@ -1,6 +1,6 @@
 ---
 name: verificar-cambio
-description: Verifica un cambio de Mission Control antes de abrir o fusionar un PR - vet, pruebas, svelte-check, build y prueba visual en modo demo. Úsala tras editar código Go o Svelte.
+description: Verifica un cambio de RepoHive antes de abrir o fusionar un PR - vet, pruebas, svelte-check, build y prueba visual en modo demo. Úsala tras editar código Go o Svelte.
 ---
 
 # Verificar un cambio

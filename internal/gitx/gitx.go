@@ -1,4 +1,4 @@
-// Package gitx agrupa las operaciones de git que usa Mission Control:
+// Package gitx agrupa las operaciones de git que usa RepoHive:
 // worktrees aislados por tarea, diff contra la rama base y fusión.
 package gitx
 
@@ -76,24 +76,24 @@ func HasCommits(ctx context.Context, repo string) bool {
 func identityArgs(ctx context.Context, repo string) []string {
 	var args []string
 	if n, _ := run(ctx, repo, "config", "user.name"); n == "" {
-		args = append(args, "-c", "user.name=Mission Control")
+		args = append(args, "-c", "user.name=RepoHive")
 	}
 	if e, _ := run(ctx, repo, "config", "user.email"); e == "" {
-		args = append(args, "-c", "user.email=missioncontrol@localhost")
+		args = append(args, "-c", "user.email=repohive@localhost")
 	}
 	return args
 }
 
-// UserName devuelve el nombre configurado en git para repo ("Mission Control" si falta).
+// UserName devuelve el nombre configurado en git para repo ("RepoHive" si falta).
 func UserName(ctx context.Context, repo string) string {
 	if n, _ := run(ctx, repo, "config", "user.name"); n != "" {
 		return n
 	}
-	return "Mission Control"
+	return "RepoHive"
 }
 
 // CommitEverything confirma todos los archivos (respetando .gitignore). Se usa para
-// el commit inicial de un repositorio que Mission Control prepara.
+// el commit inicial de un repositorio que RepoHive prepara.
 func CommitEverything(ctx context.Context, repo, message string) error {
 	if err := stageAll(ctx, repo); err != nil {
 		return err
@@ -276,7 +276,7 @@ func (i Identity) String() string { return i.Name + " <" + i.Email + ">" }
 
 // AgentIdentity firma los commits con el trabajo del equipo de agentes, para que en el
 // historial se distingan de los de la persona (que firma la fusión al aprobar).
-var AgentIdentity = Identity{Name: "Mission Control · agente programador", Email: "agente@missioncontrol.local"}
+var AgentIdentity = Identity{Name: "RepoHive · agente programador", Email: "agente@repohive.local"}
 
 // CommitAll confirma los cambios pendientes del worktree (si hay).
 func CommitAll(ctx context.Context, wt, message string) error {

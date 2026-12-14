@@ -1,6 +1,6 @@
 # AI Development Log
 
-Registro de cómo se usó IA generativa para construir Mission Control: qué herramienta, para
+Registro de cómo se usó IA generativa para construir RepoHive: qué herramienta, para
 qué, qué decidió la persona y qué hubo que corregir. Complementa el historial de git, donde los
 commits hechos con IA llevan los trailers `Agent: Claude Code` y `Co-Authored-By: Claude …`
 (ver [CONTRIBUTING.md](../CONTRIBUTING.md)).
@@ -12,7 +12,7 @@ commits hechos con IA llevan los trailers `Agent: Claude Code` y `Co-Authored-By
 | **Claude Code** (modelo Claude Opus, en la app de escritorio de Claude) | Pareja de programación: investigación, propuesta de arquitectura, implementación en Go y Svelte, pruebas, documentación, issues y PRs |
 | **Claude Code CLI** en modo headless | Es el *motor* del producto: cada rol del equipo es un proceso `claude -p` |
 | **Claude (haiku)** | Pruebas end-to-end con agentes reales (`MC_E2E=1`, ~US$0.02 por corrida) |
-| **MCP** | Mission Control expone un servidor MCP; se verificó con Claude Code por HTTP y por stdio |
+| **MCP** | RepoHive expone un servidor MCP; se verificó con Claude Code por HTTP y por stdio |
 | **Navegador integrado / Edge headless** | Verificar la interfaz en modo demo y renderizar el diagrama de arquitectura |
 | **GitHub CLI** | Issues, ramas, PRs y fusiones desde la sesión del agente |
 
@@ -44,6 +44,8 @@ decisiones irreversibles fuera de lo pedido (p. ej. nunca desactivó proteccione
 | 8 dic | Cerrar la entrega ajustada a lo que pide la guía, sin extras | Autoría en el README, capturas de evidencia, CHANGELOG 1.0.0; quitó una maqueta de referencia que no era parte de la entrega | Su nombre en el README y en la portada; el trabajo del agente sigue marcado como del agente | Puerto del modo demo en el guion (5173 → 9245) |
 | 11 dic | "Los subagentes solo salen como un recuadro… no ves qué hacen ni qué le devuelven al padre" | Subagentes como nodos en el lienzo con sus acciones en vivo y lo que devuelven (v1.1.0, #27) | Cómo debía verse la interacción entre agente y subagentes | Enlaces y etiquetas que cruzaban las tarjetas de los subagentes |
 | 11 dic | "Que el sistema pueda buscar y utilizar skills si el diseño del usuario lo permite o lo requiere" | Descubrimiento de skills (repositorio, personales y catálogo de plugins), elección por el planificador, carga temporal con `--plugin-dir`, ajuste por proyecto e interfaz (RN-08) | Que el equipo use skills cuando la tarea lo pida | Un reemplazo de texto rompió una línea del modo demo; se detectó con `svelte-check` |
+| 11 dic | "Las animaciones se ven entrecortadas"; "a veces el texto se sale del botón" | Medición de fluidez con carga real simulada; eventos agrupados por cuadro (27 → 60 fps); botón con recorte | Reportó ambos problemas desde la app | El panel del navegador oculto falseaba las primeras mediciones |
+| 14 dic | "Mejor que sea RepoHive" | Cambio de nombre en la app, el servidor MCP, la documentación y las láminas, conservando la carpeta de datos | El nombre del proyecto | Las fusiones aprobadas con el nombre anterior se dejaban de encontrar: se buscan también por el asunto antiguo |
 
 ## Incidentes y cómo se resolvieron
 

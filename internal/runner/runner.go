@@ -424,6 +424,9 @@ func (r *Runner) Diff(runID string) (string, error) {
 					// Aprobada con una versión anterior: se busca la fusión por su mensaje.
 					task, _ := r.st.GetTask(run.TaskID)
 					merge, _ = gitx.FindMerge(ctx, proj.RepoPath, mergeSubject(task))
+					if merge == "" {
+						merge, _ = gitx.FindMerge(ctx, proj.RepoPath, legacyMergeSubject(task))
+					}
 				}
 				if merge != "" {
 					return gitx.DiffRange(ctx, proj.RepoPath, run.BaseCommit, merge+"^2")

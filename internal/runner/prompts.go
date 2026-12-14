@@ -65,7 +65,7 @@ func planPrompt(t store.Task, useSkills bool, catalog []skills.Skill) string {
 
 // skillsPlanBlock explica al planificador cómo elegir skills: las instaladas ya las ve
 // en su herramienta Skill; las del catálogo se listan aquí porque solo existen para el
-// programador si Mission Control las carga.
+// programador si RepoHive las carga.
 func skillsPlanBlock(catalog []skills.Skill) string {
 	var b strings.Builder
 	b.WriteString("\n## Skills\n")
@@ -74,7 +74,7 @@ func skillsPlanBlock(catalog []skills.Skill) string {
 		"sus criterios o el documento de referencia lo piden o claramente se benefician (por ejemplo, un diseño de interfaz " +
 		"o un tipo de archivo concreto). Máximo 3, con el nombre exacto y para qué sirve aquí. Si ninguna aporta, deja la lista vacía.\n")
 	if len(catalog) > 0 {
-		b.WriteString("\nAdemás, Mission Control puede cargar para el programador estas skills del catálogo (no instaladas). " +
+		b.WriteString("\nAdemás, RepoHive puede cargar para el programador estas skills del catálogo (no instaladas). " +
 			"Para elegir una, usa su nombre tal cual aparece aquí:\n")
 		for _, s := range catalog {
 			b.WriteString("- " + s.ID + " — " + clip(s.Description, 180) + "\n")

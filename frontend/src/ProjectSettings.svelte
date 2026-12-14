@@ -81,7 +81,7 @@
         <input class="mono" bind:value={p.runCommand} placeholder="Automático · npm run dev · go run . · python app.py" />
         <button type="button" class="btn" onclick={detect} disabled={detecting}>Detectar</button>
       </div>
-      <span class="hint">{detected || "Vacío = Mission Control lo deduce de los archivos del proyecto (e instala dependencias si faltan)."}</span>
+      <span class="hint">{detected || "Vacío = RepoHive lo deduce de los archivos del proyecto (e instala dependencias si faltan)."}</span>
     </label>
 
     <fieldset>

@@ -1,4 +1,4 @@
-// Package store guarda el estado de Mission Control en SQLite.
+// Package store guarda el estado de RepoHive en SQLite.
 //
 // Regla principal: los eventos solo se agregan (nunca se editan) y el estado
 // actual de tareas, ejecuciones y pasos se actualiza junto con ellos.

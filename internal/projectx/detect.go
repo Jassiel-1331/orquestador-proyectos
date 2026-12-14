@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Detection es lo que Mission Control deduce de una carpeta.
+// Detection es lo que RepoHive deduce de una carpeta.
 type Detection struct {
 	Stack          string `json:"stack"`          // descripción corta: "Node · Vite", "Go", "Sitio estático"…
 	Dir            string `json:"dir"`            // subcarpeta donde vive la app ("" = la raíz)
@@ -18,7 +18,7 @@ type Detection struct {
 	RunCommand     string `json:"runCommand"`     // sugerencia para levantar el proyecto
 	InstallCommand string `json:"installCommand"` // dependencias que faltan por instalar ("" = nada)
 	PackageManager string `json:"packageManager"` // npm, pnpm, yarn o bun (solo Node)
-	Static         bool   `json:"static"`         // HTML sin servidor: Mission Control lo sirve
+	Static         bool   `json:"static"`         // HTML sin servidor: RepoHive lo sirve
 	Empty          bool   `json:"empty"`          // la carpeta no tiene archivos (aparte de .git)
 }
 

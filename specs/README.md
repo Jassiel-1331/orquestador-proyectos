@@ -1,4 +1,4 @@
-# Specs de Mission Control
+# Specs de RepoHive
 
 Especificación del producto tal como quedó en la entrega final. Cada archivo es la fuente de
 verdad de su tema; el código enlaza aquí cuando aplica una regla.

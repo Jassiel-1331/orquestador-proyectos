@@ -14,7 +14,7 @@ import (
 type PlanSkill struct {
 	Nombre string `json:"nombre"`           // como la pide el agente (catálogo: plugin:skill)
 	Motivo string `json:"motivo"`           // para qué sirve en esta tarea
-	Fuente string `json:"fuente,omitempty"` // instalada | catalogo (lo completa Mission Control)
+	Fuente string `json:"fuente,omitempty"` // instalada | catalogo (lo completa RepoHive)
 }
 
 // maxCatalogInPrompt limita cuántas skills del catálogo se ofrecen al planificador.

@@ -1,7 +1,7 @@
 <!--
   Nuevo proyecto. Dos caminos:
   · Carpeta existente: si no es un repositorio git (o no tiene commits) se prepara sola.
-  · Desde cero: describes qué quieres y Mission Control crea la carpeta, el repositorio
+  · Desde cero: describes qué quieres y RepoHive crea la carpeta, el repositorio
     y la primera tarea para que el equipo construya la base.
 -->
 <script lang="ts">

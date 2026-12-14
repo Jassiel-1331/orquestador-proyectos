@@ -1,6 +1,6 @@
 ---
 name: preparar-entrega
-description: Prepara una entrega o versión de Mission Control - pruebas, build de producción, CHANGELOG, specs y trazabilidad con la rúbrica. Úsala cuando pidan "preparar la entrega", "cerrar versión" o "revisar que esté todo para la presentación".
+description: Prepara una entrega o versión de RepoHive - pruebas, build de producción, CHANGELOG, specs y trazabilidad con la rúbrica. Úsala cuando pidan "preparar la entrega", "cerrar versión" o "revisar que esté todo para la presentación".
 ---
 
 # Preparar una entrega

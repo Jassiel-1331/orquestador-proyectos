@@ -1,4 +1,6 @@
-# Mission Control
+# RepoHive
+
+_Antes llamado Mission Control._
 
 Aplicación de escritorio local para delegar tareas de código a un **equipo de agentes de IA**.
 Cada tarea corre en un **git worktree aislado** y pasa por un equipo que trabaja solo:
@@ -46,7 +48,7 @@ se cargan solo para ese intento, sin instalarlas. Se ajusta por proyecto (RN-08)
   y criterios; el documento queda como referencia que el equipo consulta (`--add-dir`).
   Los archivos de Word hay que guardarlos antes como PDF.
 - **Proyectos sin preparar nada a mano**: al registrar una carpeta que aún no es un repositorio git
-  (o no tiene commits), Mission Control hace `git init`, crea un `.gitignore` básico (sin
+  (o no tiene commits), RepoHive hace `git init`, crea un `.gitignore` básico (sin
   `node_modules` ni `.env`) y el commit inicial. También puedes **empezar desde cero**: describes
   qué quieres construir, se crea la carpeta con su repositorio y la primera tarea para el equipo.
 - **Levantar el proyecto**: detecta el tipo de proyecto (Node/Vite/Next, Go, Python, Rust, .NET o
@@ -140,7 +142,7 @@ lo está, responde con un error que lo explica). Sirve también para Claude Desk
 
 - Un solo proveedor de agentes (Claude Code); máximo 2 ejecuciones simultáneas y 40 turnos por agente.
 - El programador corre con `--permission-mode acceptEdits`: edita archivos del worktree, pero los
-  comandos de shell que requieren aprobación se le deniegan; las pruebas las ejecuta Mission Control.
+  comandos de shell que requieren aprobación se le deniegan; las pruebas las ejecuta RepoHive.
   Planificador y revisor no pueden editar ni ejecutar comandos.
 - Para fusionar, el repositorio principal debe estar en la rama base y sin cambios sin confirmar.
 - Al cerrar la app, las ejecuciones en curso se detienen (se marcan como interrumpidas al reabrir).
@@ -156,6 +158,6 @@ Cómo se repartió el trabajo:
 |---|---|
 | Definió el problema, el alcance y las prioridades (rúbrica primero) | Investigó, propuso la arquitectura y escribió el código, las pruebas y la documentación |
 | Diseñó la interfaz a partir de un mockup propio y dio la retroalimentación visual | Verificó cada cambio (pruebas, CI, navegador, app real) |
-| Aprueba las entregas: las fusiones de tareas en Mission Control llevan su firma (`Approved-by`) | Sus commits llevan los trailers `Agent: Claude Code` y `Co-Authored-By`; sus PRs, la etiqueta `agente` |
+| Aprueba las entregas: las fusiones de tareas en RepoHive llevan su firma (`Approved-by`) | Sus commits llevan los trailers `Agent: Claude Code` y `Co-Authored-By`; sus PRs, la etiqueta `agente` |
 
 Detalle por fecha, con decisiones e incidentes: [AI Development Log](specs/ai-log.md).

@@ -22,7 +22,7 @@ garantías: nadie contrasta su trabajo.
 |---|---|---|
 | Vista global | Panel de proyectos con tareas por estado | Abrir la app muestra todos los proyectos sin entrar a ninguno |
 | Trabajo seguro | Un worktree de git por intento; nada llega a la rama base sin aprobación humana | `git log` de la rama base solo tiene fusiones firmadas por la persona |
-| Avance con evidencia | Las pruebas del proyecto las ejecuta Mission Control (no el agente); el revisor da un veredicto estructurado | Un intento con pruebas fallidas nunca llega a "revisión" sin pasar por el programador |
+| Avance con evidencia | Las pruebas del proyecto las ejecuta RepoHive (no el agente); el revisor da un veredicto estructurado | Un intento con pruebas fallidas nunca llega a "revisión" sin pasar por el programador |
 | Trazabilidad | Pasos, eventos y costes en SQLite; commits del agente con trailers | Cada commit del agente enlaza tarea, intento y roles |
 | Cero preparación manual | La app inicializa git, crea `.gitignore` y el commit inicial, o crea el proyecto desde un prompt | Un proyecto nuevo se puede crear y poner en marcha sin abrir una terminal |
 | Ver el resultado | Botón para levantar el proyecto (o un intento) y abrirlo en el navegador | Tras aprobar, "Ver en el navegador" abre la app en `localhost` |

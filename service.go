@@ -79,8 +79,8 @@ type RepoInfo struct {
 	Root       string             `json:"root"`
 	Branch     string             `json:"branch"`
 	Name       string             `json:"name"`
-	IsRepo     bool               `json:"isRepo"`     // false: Mission Control hará git init
-	HasCommits bool               `json:"hasCommits"` // false: Mission Control hará el commit inicial
+	IsRepo     bool               `json:"isRepo"`     // false: RepoHive hará git init
+	HasCommits bool               `json:"hasCommits"` // false: RepoHive hará el commit inicial
 	Detected   projectx.Detection `json:"detected"`
 }
 

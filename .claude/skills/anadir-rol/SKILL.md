@@ -1,6 +1,6 @@
 ---
 name: anadir-rol
-description: Añade un rol nuevo al equipo de agentes de Mission Control (p. ej. "documentador" o "seguridad") de punta a punta - store, runner, prompts, interfaz, specs y pruebas. Úsala cuando pidan un agente o rol nuevo en el pipeline.
+description: Añade un rol nuevo al equipo de agentes de RepoHive (p. ej. "documentador" o "seguridad") de punta a punta - store, runner, prompts, interfaz, specs y pruebas. Úsala cuando pidan un agente o rol nuevo en el pipeline.
 ---
 
 # Añadir un rol al equipo

@@ -5,12 +5,12 @@
 //   - proyecto: <repo>/.claude/skills/<skill>/SKILL.md (viajan con el repositorio);
 //   - personal: ~/.claude/skills/… (instaladas por la persona);
 //   - catálogo: plugins de los marketplaces descargados en ~/.claude/plugins/marketplaces,
-//     que no están instalados. Mission Control copia solo la carpeta de la skill elegida a
+//     que no están instalados. RepoHive copia solo la carpeta de la skill elegida a
 //     un plugin temporal y lo carga con --plugin-dir: no instala nada, no toca el
 //     repositorio y no trae hooks ni servidores del plugin original.
 //
 // Claude Code ya ofrece a sus agentes las skills del proyecto y las personales;
-// las del catálogo solo existen para el agente si Mission Control las carga.
+// las del catálogo solo existen para el agente si RepoHive las carga.
 package skills
 
 import (
@@ -310,7 +310,7 @@ func Prepare(dir string, chosen []Skill) (string, map[string]string, error) {
 	if err := os.MkdirAll(filepath.Join(root, ".claude-plugin"), 0o755); err != nil {
 		return "", nil, err
 	}
-	manifest := `{"name":"` + PluginName + `","version":"1.0.0","description":"Skills del catálogo elegidas por Mission Control para esta tarea"}`
+	manifest := `{"name":"` + PluginName + `","version":"1.0.0","description":"Skills del catálogo elegidas por RepoHive para esta tarea"}`
 	if err := os.WriteFile(filepath.Join(root, ".claude-plugin", "plugin.json"), []byte(manifest), 0o644); err != nil {
 		return "", nil, err
 	}
