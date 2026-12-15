@@ -90,6 +90,7 @@ type Detail struct {
 	Merge    *Merge   `json:"merge,omitempty"` // resultado final al aprobar
 	Error    string   `json:"error,omitempty"`
 	Note     string   `json:"note,omitempty"`
+	Denied   []string `json:"denied,omitempty"` // acciones que Claude Code le negó al agente por falta de permiso
 }
 
 // Merge describe lo que quedó en el repositorio al aprobar una entrega.
@@ -488,9 +489,11 @@ func (r *Runner) pipeline(run store.Run, proj store.Project, task store.Task, j 
 	reason, from := j.reason, j.from
 	fixes := 0
 	note := ""
+	web := proj.AllowWeb
 	for {
 		iter := r.countRole(run.ID, store.RoleImplement) + 1
-		if !r.implementStep(ctx, a, &run, task, plan, reason, from, iter, model, ts) {
+		ok, denied := r.implementStep(ctx, a, &run, task, plan, reason, from, iter, model, ts, web)
+		if !ok {
 			if a.wasCanceled() {
 				r.cancelRun(run)
 			} else {
@@ -504,6 +507,12 @@ func (r *Runner) pipeline(run store.Run, proj store.Project, task store.Task, j 
 			if a.wasCanceled() {
 				r.cancelRun(run)
 				return
+			}
+			if !ok && len(denied) > 0 {
+				// Sin permiso, otra corrección automática no cambiaría nada (RN-09).
+				r.closeStep(run, s, store.StepWarn, "Fallan las pruebas y al programador le faltan permisos; decide tú")
+				note = deniedNote(denied, web)
+				break
 			}
 			if !ok {
 				if fixes < proj.MaxFixes {
@@ -526,7 +535,11 @@ func (r *Runner) pipeline(run store.Run, proj store.Project, task store.Task, j 
 				r.cancelRun(run)
 				return
 			}
-			if rev != nil && rev.Veredicto == "cambios" {
+			if rev != nil && rev.Veredicto == "cambios" && len(denied) > 0 {
+				// Sin permiso, otra corrección automática no cambiaría nada (RN-09).
+				r.closeStep(run, s, store.StepWarn, "Pide cambios, pero al programador le faltan permisos; decide tú")
+				note = deniedNote(denied, web)
+			} else if rev != nil && rev.Veredicto == "cambios" {
 				if fixes < proj.MaxFixes {
 					fixes++
 					r.closeStep(run, s, store.StepReturned, "Pide cambios · devuelto al programador")
@@ -542,6 +555,9 @@ func (r *Runner) pipeline(run store.Run, proj store.Project, task store.Task, j 
 				r.closeStep(run, s, store.StepWarn, "No se obtuvo un veredicto claro")
 				note = "El revisor no entregó un veredicto; revisa con más atención."
 			}
+		}
+		if len(denied) > 0 && note == "" {
+			note = deniedNote(denied, web)
 		}
 		break
 	}
@@ -590,7 +606,7 @@ func (r *Runner) planStep(ctx context.Context, a *active, run *store.Run, task s
 	return &p
 }
 
-func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, task store.Task, plan *Plan, reason, from string, iter int, model string, ts *teamSkills) bool {
+func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, task store.Task, plan *Plan, reason, from string, iter int, model string, ts *teamSkills, web bool) (bool, []string) {
 	title := "Implementación"
 	if iter > 1 {
 		title = fmt.Sprintf("Corrección %d", iter-1)
@@ -618,7 +634,11 @@ func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, t
 	if len(ts.chosen) > 0 && resume == "" {
 		r.event(*run, s.ID, "skills.loaded", "Sigue las skills: "+strings.Join(ts.names(), ", "), map[string]any{"skills": ts.names()})
 	}
-	res, err := r.runClaude(ctx, a, run, s, prompt, claude.Options{MaxTurns: r.cfg.MaxTurns, Model: model, ResumeSession: resume, AddDirs: refDirs(task), PluginDirs: ts.plugins, NoSkills: ts.off})
+	opts := claude.Options{MaxTurns: r.cfg.MaxTurns, Model: model, ResumeSession: resume, AddDirs: refDirs(task), PluginDirs: ts.plugins, NoSkills: ts.off}
+	if web {
+		opts.AllowedTools = claude.WebTools
+	}
+	res, err := r.runClaude(ctx, a, run, s, prompt, opts)
 	r.addCost(run, s, res)
 	if res != nil && res.SessionID != "" {
 		run.SessionID = res.SessionID
@@ -626,14 +646,19 @@ func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, t
 	}
 	if a.wasCanceled() {
 		r.closeStep(*run, s, store.StepCanceled, "Cancelado")
-		return false
+		return false, nil
 	}
 	if err != nil || res == nil || res.IsError {
 		s.d.Error = errText(err, res)
 		r.closeStep(*run, s, store.StepFailed, "Falló: "+clip(s.d.Error, 160))
-		return false
+		return false, nil
 	}
 	s.d.Result = res.Text
+	if len(res.Denied) > 0 {
+		s.d.Denied = res.Denied
+		r.event(*run, s.ID, "agent.denied", fmt.Sprintf("Sin permiso para %d acción(es): %s", len(res.Denied), clip(strings.Join(res.Denied, " · "), 200)),
+			map[string]any{"denied": res.Denied})
+	}
 	files, _ := gitx.ChangedFiles(ctx, run.WorktreePath, run.BaseCommit)
 	s.d.Files = files
 	stat, _ := gitx.DiffStat(ctx, run.WorktreePath, run.BaseCommit)
@@ -644,8 +669,11 @@ func (r *Runner) implementStep(ctx context.Context, a *active, run *store.Run, t
 	if len(files) == 0 {
 		summary = "No modificó archivos"
 	}
+	if len(res.Denied) > 0 {
+		summary += " · le faltaron permisos"
+	}
 	r.closeStep(*run, s, store.StepOK, summary)
-	return true
+	return true, res.Denied
 }
 
 func (r *Runner) testStep(ctx context.Context, a *active, runp *store.Run, line string, iter int) (bool, *step) {

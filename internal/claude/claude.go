@@ -22,7 +22,12 @@ type Options struct {
 	AddDirs       []string // carpetas extra que el agente puede leer (p. ej. la del documento de referencia)
 	PluginDirs    []string // plugins cargados solo para esta ejecución (skills del catálogo)
 	NoSkills      bool     // sin skills ni comandos (la persona las desactivó en el proyecto)
+	AllowedTools  []string // herramientas permitidas sin aprobación (p. ej. WebFetch si el proyecto da internet)
 }
+
+// WebTools son las herramientas de internet que un proyecto puede permitir al equipo
+// (RN-09). Solo leen la web: no ejecutan comandos.
+var WebTools = []string{"WebFetch", "WebSearch"}
 
 // ReadOnlyTools son las herramientas que se le quitan a un agente de solo lectura.
 var readOnlyDenied = []string{"Edit", "Write", "MultiEdit", "NotebookEdit", "Bash", "PowerShell"}
@@ -53,6 +58,9 @@ func Args(o Options) []string {
 	if o.NoSkills {
 		args = append(args, "--disable-slash-commands")
 	}
+	if len(o.AllowedTools) > 0 {
+		args = append(args, "--allowedTools", strings.Join(o.AllowedTools, " "))
+	}
 	if o.MaxTurns > 0 {
 		args = append(args, "--max-turns", fmt.Sprint(o.MaxTurns))
 	}
@@ -80,6 +88,7 @@ type Result struct {
 	IsError    bool
 	Text       string
 	Structured json.RawMessage // salida estructurada cuando se pidió --json-schema
+	Denied     []string        // acciones que Claude Code negó por falta de permiso (p. ej. "Bash: curl …")
 }
 
 type contentBlock struct {
@@ -242,6 +251,7 @@ func parse(raw []byte, subs map[string]bool) ([]Event, *Result, error) {
 		if string(res.Structured) == "null" {
 			res.Structured = nil
 		}
+		res.Denied = denials(l.PermissionDenials)
 		sum := fmt.Sprintf("Agente terminó · %d turnos · ~US$%.2f (estimado)", l.NumTurns, l.TotalCostUSD)
 		if res.IsError {
 			sum = fmt.Sprintf("Agente terminó con error (%s)", l.Subtype)
@@ -251,6 +261,28 @@ func parse(raw []byte, subs map[string]bool) ([]Event, *Result, error) {
 			"result": l.Result, "permissionDenials": len(l.PermissionDenials)}}}, res, nil
 	}
 	return nil, nil, nil
+}
+
+// denials resume las acciones que Claude Code negó por falta de permiso. En modo
+// headless nadie puede aprobarlas, así que el agente se queda sin ellas.
+func denials(raw []json.RawMessage) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, d := range raw {
+		var v struct {
+			ToolName  string          `json:"tool_name"`
+			ToolInput json.RawMessage `json:"tool_input"`
+		}
+		if json.Unmarshal(d, &v) != nil || v.ToolName == "" {
+			continue
+		}
+		s := toolSummary(v.ToolName, v.ToolInput)
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func toolSummary(name string, input json.RawMessage) string {

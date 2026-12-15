@@ -43,3 +43,15 @@ func TestMergeMessage(t *testing.T) {
 		t.Fatalf("faltan trailers:\n%s", msg)
 	}
 }
+
+// RN-09: la nota dice qué acciones le faltaron al programador y, si el proyecto no le da
+// internet, cómo activarlo.
+func TestDeniedNote(t *testing.T) {
+	n := deniedNote([]string{"WebFetch · https://es.wikipedia.org"}, false)
+	if !strings.Contains(n, "WebFetch · https://es.wikipedia.org") || !strings.Contains(n, "Permitir internet al programador") {
+		t.Fatalf("sin internet: %s", n)
+	}
+	if n := deniedNote([]string{"Bash · curl x"}, true); strings.Contains(n, "Permitir internet") || !strings.Contains(n, "curl") {
+		t.Fatalf("con internet: %s", n)
+	}
+}

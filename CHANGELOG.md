@@ -4,6 +4,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 semántico. Los enlaces apuntan a issues y PRs de
 [Jassiel-1331/orquestador-proyectos](https://github.com/Jassiel-1331/orquestador-proyectos).
 
+## [1.4.0] — 2026-12-14
+
+### Añadido
+- **Permitir internet al programador**, por proyecto (desactivado por defecto): puede buscar
+  y leer páginas web (WebSearch, WebFetch) sin pedir aprobación. Solo lee la web; los
+  comandos de red siguen sin permitirse (RN-09).
+
+### Corregido
+- **Bucle de correcciones cuando al agente le faltan permisos**: en segundo plano nadie puede
+  aprobar lo que Claude Code pide (por ejemplo `curl` o WebFetch), y el revisor devolvía el
+  trabajo una y otra vez. Ahora la app registra las acciones negadas, las muestra en el paso
+  del programador y, si el trabajo vuelve, te lo pasa con una nota que dice qué le faltó.
+  ([#35](https://github.com/Jassiel-1331/orquestador-proyectos/issues/35))
+
 ## [1.3.0] — 2026-12-14
 
 ### Cambiado

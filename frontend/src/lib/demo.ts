@@ -246,7 +246,7 @@ async function play(run: Run, ops: Op[], instant: boolean) {
 // ---------- datos iniciales ----------
 function mkProject(name: string, opts: Partial<Project>): Project {
   const p = { id: id(), name, repoPath: `C:\\proyectos\\${name}`, baseBranch: "main", testCommand: "npm test", usePlanner: true, useReviewer: true,
-    maxFixes: 2, model: "", runCommand: "", skills: "catalogo", createdAt: now(), ...opts } as Project;
+    maxFixes: 2, model: "", runCommand: "", skills: "catalogo", allowWeb: false, createdAt: now(), ...opts } as Project;
   projects.push(p);
   return p;
 }

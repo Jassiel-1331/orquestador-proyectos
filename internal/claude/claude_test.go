@@ -113,3 +113,22 @@ func TestSkillsArgsAndStream(t *testing.T) {
 		t.Fatalf("resumen = %+v", evs)
 	}
 }
+
+// RN-09: el proyecto puede permitir internet al programador (WebFetch, WebSearch) y la app
+// conoce las acciones que Claude Code negó por falta de permiso, sin repetidas.
+func TestAllowedToolsAndDenials(t *testing.T) {
+	a := strings.Join(Args(Options{AllowedTools: WebTools}), " ")
+	if !strings.Contains(a, "--allowedTools WebFetch WebSearch") {
+		t.Fatalf("args = %s", a)
+	}
+	if a := strings.Join(Args(Options{}), " "); strings.Contains(a, "--allowedTools") {
+		t.Fatalf("sin permiso de internet: %s", a)
+	}
+	_, res, _ := Parse([]byte(`{"type":"result","subtype":"success","num_turns":3,"result":"ok","permission_denials":[` +
+		`{"tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"curl -sI https://es.wikipedia.org"}},` +
+		`{"tool_name":"WebFetch","tool_use_id":"t2","tool_input":{"url":"https://es.wikipedia.org","prompt":"póster"}},` +
+		`{"tool_name":"Bash","tool_use_id":"t3","tool_input":{"command":"curl -sI https://es.wikipedia.org"}}]}`))
+	if res == nil || len(res.Denied) != 2 || res.Denied[0] != "Bash · curl -sI https://es.wikipedia.org" || res.Denied[1] != "WebFetch · https://es.wikipedia.org" {
+		t.Fatalf("denegadas = %#v", res)
+	}
+}

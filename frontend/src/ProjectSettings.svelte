@@ -96,6 +96,11 @@
         <span class="grow"><strong>Revisor</strong><span class="hint">Lee el diff y puede devolver el trabajo con cambios concretos.</span></span>
         <input type="checkbox" bind:checked={p.useReviewer} />
       </label>
+      <label class="toggle">
+        <Glyph kind="sonar" phase={p.allowWeb ? "analyzing" : "queued"} idle={!p.allowWeb} size={30} badge={false} />
+        <span class="grow"><strong>Permitir internet al programador</strong><span class="hint">Puede buscar y leer páginas web (WebSearch, WebFetch), por ejemplo para documentación o imágenes. No ejecuta comandos de red.</span></span>
+        <input type="checkbox" bind:checked={p.allowWeb} />
+      </label>
       <div class="grid2">
         <label class="field">Correcciones automáticas
           <input type="number" min="0" max="5" bind:value={p.maxFixes} />

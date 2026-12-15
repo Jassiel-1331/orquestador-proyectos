@@ -50,6 +50,7 @@ Tipos de `store.Event.type`:
 | Intento | `run.started`, `run.review`, `run.approved`, `run.returned`, `run.discarded`, `run.failed`, `run.canceled`, `run.interrupted` |
 | Equipo | `handoff.returned` (pruebas/revisor → programador), `test.started`, `test.finished` |
 | Agente (stream de Claude Code) | `agent.started`, `agent.message`, `tool.started`, `tool.finished`, `agent.delegated` (subagente), `agent.limits`, `agent.finished` |
+| Permisos | `agent.denied`: acciones que Claude Code le negó al programador (`payload.denied`, también en `Detail.denied`) (RN-09) |
 | Skills | `skills.selected` (el planificador eligió), `skills.loaded` (el programador las sigue), `skills.error` (no se pudo preparar el catálogo) |
 
 `tool.started` y `agent.delegated` llevan `toolUseId` y `parentToolUseId` en `payload`, con

@@ -58,12 +58,12 @@ export class RepoInfo {
     "name": string;
 
     /**
-     * false: Mission Control hará git init
+     * false: RepoHive hará git init
      */
     "isRepo": boolean;
 
     /**
-     * false: Mission Control hará el commit inicial
+     * false: RepoHive hará el commit inicial
      */
     "hasCommits": boolean;
     "detected": projectx$0.Detection;
