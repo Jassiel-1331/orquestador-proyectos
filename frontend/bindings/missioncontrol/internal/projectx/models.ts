@@ -6,7 +6,7 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
- * Detection es lo que Mission Control deduce de una carpeta.
+ * Detection es lo que RepoHive deduce de una carpeta.
  */
 export class Detection {
     /**
@@ -40,7 +40,7 @@ export class Detection {
     "packageManager": string;
 
     /**
-     * HTML sin servidor: Mission Control lo sirve
+     * HTML sin servidor: RepoHive lo sirve
      */
     "static": boolean;
 

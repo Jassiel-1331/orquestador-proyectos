@@ -83,3 +83,13 @@ func firstLine(s string) string {
 	}
 	return s
 }
+
+// deniedNote explica a la persona qué acciones le faltaron al programador. En segundo
+// plano nadie puede aprobarlas, así que repetir la corrección no las resolvería (RN-09).
+func deniedNote(denied []string, web bool) string {
+	n := "El programador necesitó acciones que la app no le permite en segundo plano: " + strings.Join(denied, " · ") + ". "
+	if !web {
+		n += "Si necesita consultar internet, activa «Permitir internet al programador» en los ajustes del proyecto y devuélvelo. "
+	}
+	return n + "Los comandos de terminal que piden aprobación (como curl o node) no se permiten: ejecútalos tú en la carpeta del intento o pídele otra forma de hacerlo."
+}

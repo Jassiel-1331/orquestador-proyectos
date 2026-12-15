@@ -95,6 +95,7 @@ export type Detail = {
   diffStat?: string;
   error?: string;
   note?: string;
+  denied?: string[];
   merge?: {
     repo: string;
     branch: string;

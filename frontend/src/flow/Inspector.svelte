@@ -285,6 +285,10 @@
                 <span class="eyebrow">{friendly ? "Archivos que cambió" : "Archivos cambiados"}</span>
                 <div class="files">{#each d.files as f}<span class="file mono">{f}</span>{/each}</div>
               {/if}
+              {#if d.denied?.length}
+                <span class="eyebrow">{friendly ? "Lo que no le dejaron hacer" : "Sin permiso"}</span>
+                <div class="files">{#each d.denied as f}<span class="file mono">{f}</span>{/each}</div>
+              {/if}
             </section>
           {/if}
 

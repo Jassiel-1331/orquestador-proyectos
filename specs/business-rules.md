@@ -33,6 +33,13 @@ pruebas y PRs.
   programador las carga con la herramienta Skill antes de programar y el revisor sabe cuáles
   debía seguir. Ajuste por proyecto: `catalogo` (por defecto), `instaladas` o `no`
   (`--disable-slash-commands`).
+- **RN-09 · Permisos en segundo plano.** Los agentes corren sin ventana: lo que Claude Code
+  pediría aprobar (comandos de red como `curl`, ejecutar scripts, WebFetch, WebSearch) se les
+  niega. Por proyecto se puede **permitir internet al programador** (`--allowedTools WebFetch
+  WebSearch`, desactivado por defecto); solo lee la web y no ejecuta comandos. RepoHive
+  registra cada acción negada (`agent.denied`) y, si las pruebas o el revisor devuelven un
+  trabajo al que le faltaron permisos, **no sigue corrigiendo**: lo pasa a la persona con una
+  nota que dice qué le faltó y cómo resolverlo, porque otra vuelta no lo cambiaría.
 
 ## Compuerta humana
 
